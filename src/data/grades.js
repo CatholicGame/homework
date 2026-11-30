@@ -42,6 +42,7 @@ export const GRADES = [
     games: [
       { id: 'pre3-abc', icon: '🔤', color: '#0EA5E9', title: 'Làm quen chữ cái', desc: 'Tô chữ cái, chữ ghép, dấu thanh; học âm, học vần Bài 1–105' },
       { id: 'pre6-flash', icon: '🃏', color: '#E11D48', title: 'Thẻ chữ cái', desc: '29 thẻ chữ cái tiếng Việt: lật thẻ xem hình, tìm chữ trong tên hình, ghép chữ với hình' },
+      { id: 'pre7-color', icon: '🎨', color: '#F97316', title: 'Bé Học Màu Sắc', desc: 'Nhận biết 11 màu, tô màu, xếp theo màu, pha màu, cầu vồng và quy luật màu' },
       { id: 'pre1-math', icon: '🐰', color: '#EC4899', title: 'Bé Học Vui Toán — Tập 1', desc: 'Đếm và viết số 1–20' },
       { id: 'pre2-math', icon: '🐊', color: '#7C3AED', title: 'Bé Học Vui Toán — Tập 2', desc: 'So sánh: bằng nhau, nhiều hơn – ít hơn, dấu > < =' },
       { id: 'pre4-math', icon: '🧮', color: '#F59E0B', title: 'Bé Tập Làm Toán', desc: '99 đề toán chuẩn bị vào lớp 1: cộng trừ, số đến 100, hình, quy luật, giờ, tiền' },

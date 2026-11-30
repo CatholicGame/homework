@@ -242,6 +242,13 @@ const SCENES = {
   // Thẻ chữ cái: ba thẻ xoè quạt
   'pre6-flash': () => room('#FFF1F2', { win: null }) + [[-14, 'A', apple(0, 18, 12)], [0, 'B', `<circle cx="0" cy="18" r="12" fill="#3B82F6" stroke="${LINE}" stroke-width="0.8"/><path d="M-12 18 H12 M0 6 V30" stroke="#fff" stroke-width="2"/>`], [14, 'C', `<g transform="translate(0 30)">${bird(0, -8, 0.9, '#F59E0B')}</g>`]].map(([r, l, pic]) => `<g transform="translate(${160 + r * 4.6} ${100 + Math.abs(r) * 0.6}) rotate(${r})">${shadow(2, 52, 34, 3)}<rect x="-36" y="-48" width="72" height="98" rx="8" fill="#fff" stroke="${LINE}" stroke-width="1"/>${txt(0, -14, l, { s: 30, c: '#E11D48', w: 900 })}${pic}</g>`).join('')
     + star(46, 50, 10) + star(276, 42, 8, '#F472B6'),
+  // Bé học màu sắc: cầu vồng và bảng pha màu
+  'pre7-color': () => room('#F0F9FF', { win: null })
+    + ['#EF4444', '#F97316', '#FACC15', '#22C55E', '#3B82F6', '#A855F7'].map((c, k) => `<path d="M${70 + k * 9} 120 A${90 - k * 9} ${90 - k * 9} 0 0 1 ${250 - k * 9} 120" fill="none" stroke="${c}" stroke-width="9.5"/>`).join('')
+    + `<g transform="translate(160 138)">${shadow(0, 30, 70, 5)}<path d="M-70 4 C-74 -26 -30 -40 8 -36 C48 -32 76 -14 70 10 C66 26 46 30 30 22 C18 16 10 26 14 34 C-20 40 -66 32 -70 4 Z" fill="#FDE68A" stroke="${LINE}" stroke-width="1.2"/>`
+    + [[-48, -6, '#EF4444'], [-26, -22, '#FACC15'], [2, -24, '#3B82F6'], [28, -16, '#22C55E'], [48, 0, '#A855F7'], [-38, 16, '#F97316']].map(([x, y, c]) => `<ellipse cx="${x}" cy="${y}" rx="9" ry="7.5" fill="${c}" stroke="${LINE}" stroke-width="0.8"/>`).join('')
+    + `<path d="M40 -60 L-4 6" stroke="#B45309" stroke-width="5" stroke-linecap="round"/><path d="M-4 6 L-10 16 L0 12 Z" fill="#EF4444" stroke="${LINE}" stroke-width="0.8"/></g>`
+    + star(46, 50, 10) + star(276, 42, 8, '#F472B6'),
   // Bài tập cuối tuần Tiếng Việt: sách mở, chữ Aa
   'tv3-weekly': (c) => room('#F0FDF4') + person(258, 196, 'na', 'hold', { s: 0.92, prop: 'book', mood: 'joy' }) + desk(146)
     + notebook(132, 170, c, { left: [['Ông em'], ['trồng cây']], right: [['Aa Bb'], ['học, đọc']], w: 168, h: 96 }),
