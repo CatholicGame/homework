@@ -11,10 +11,12 @@
  *              🎬 Câu Đúng/Sai có câu sai: câu tự biến thành câu đúng (movie.js diffTiles + flipTo); xếp chữ sai: thẻ tự bay về đúng thứ tự.
  *   3 ✍️ Viết  bé tự gõ câu tiếng Anh: 3 câu dịch Việt → Anh + 1 câu tự đặt (src/games/enGrammar/write.js, dữ liệu
  *              src/data/enGrammar/write.js). Khớp câu mẫu thì đúng ngay, lệch thì cô DeepSeek chấm (api/writing/review.js).
- *   4 ⭐ Xong  sao theo số câu đúng ngay lần đầu (Luyện + Viết), Làm lại / Bài tiếp
+ *   4 📝 Đoạn văn  dịch một đoạn ~50 từ Việt → Anh (src/games/enGrammar/para.js, dữ liệu src/data/enGrammar/paragraphs.js), chỉ dùng
+ *              ngữ pháp tới bài này; cô DeepSeek tô chỗ sai, giải thích, bé tự sửa rồi nộp lại tới khi đúng hết. Không tính sao, có thể Để sau.
+ *   5 ⭐ Xong  sao theo số câu đúng ngay lần đầu (Luyện + Viết), Làm lại / Bài tiếp
  * Màn Luyện chia vùng cố định từ đầu (tiến độ, bảng câu trên cảnh vẽ, vùng nút, thanh nhắc) nên không nhảy bố cục trong lượt.
  * Sao: lần đầu xong bài được 2 sao, khoá engram<lớp>:<bài> (BOOK_GRADE trong engine/stars.js).
- * Tiến độ: localStorage scopedKey('engram-v1') = { last, units: { [id]: { best: 1..3 } } } (đồng bộ cloudSync.js).
+ * Tiến độ: localStorage scopedKey('engram-v1') = { last, units: { [id]: { best: 1..3, para?: { text, review, done, tries } } } } (đồng bộ cloudSync.js).
  * Xem thử: scripts/en-grammar-dev.html?unit=g01&step=practice
  */
 import '../styles/en-grammar.css';
@@ -33,6 +35,8 @@ import { mountMovie, flipTo, tilesHtml, diffTiles } from './enGrammar/movie.js';
 import { ANIMS } from '../data/enGrammar/anims.js';
 import { writeItems } from '../data/enGrammar/write.js';
 import { mountWrite } from './enGrammar/write.js';
+import { PARAS } from '../data/enGrammar/paragraphs.js';
+import { mountPara } from './enGrammar/para.js';
 
 const DEMOS = { ...DEMOS_BASE, ...STARTERS_DEMOS, ...MOVERS_DEMOS, ...FLYERS_DEMOS };
 
@@ -41,6 +45,7 @@ const STEPS = [
   { id: 'learn', icon: '👀', name: 'Học' },
   { id: 'practice', icon: '✋', name: 'Luyện' },
   { id: 'write', icon: '✍️', name: 'Viết' },
+  { id: 'para', icon: '📝', name: 'Đoạn văn' },
   { id: 'done', icon: '⭐', name: 'Xong' },
 ];
 const PRAISE = ['Đúng rồi!', 'Giỏi quá!', 'Chính xác!', 'Hay lắm!'];
@@ -116,6 +121,7 @@ export function render(app, onBack, ctx = {}) {
       return `<button type="button" class="eg-card${b ? ' is-done' : ''}${isNext ? ' is-next' : ''}" data-id="${u.id}" style="--c:${u.stage.color}">
         <span class="eg-card-no">${b ? '✓' : u.no}</span>
         <span class="eg-card-t"><strong>${esc(u.vi)}</strong><small lang="en">${esc(u.en)}</small></span>
+        ${store.units[u.id]?.para?.done ? '<span class="eg-card-para" title="Đã dịch đoạn văn" aria-label="Đã dịch đoạn văn">📝</span>' : ''}
         ${b ? starRow(b) : ''}
       </button>`;
     };
@@ -174,9 +180,12 @@ export function render(app, onBack, ctx = {}) {
     let result = null; // { right, total } sau khi luyện xong
     let written = null; // { right, total } sau khi viết xong
     const wItems = writeItems(u.id);
+    const para = PARAS[u.id];
+    const afterWrite = () => (para ? 'para' : 'done');
     const go = (id) => {
       stopEn(); stopView?.(); stopView = null;
-      if (id === 'write' && !wItems.length) id = 'done';
+      if (id === 'write' && !wItems.length) id = afterWrite();
+      if (id === 'para' && !para) id = 'done';
       if (id === 'done' && !written && wItems.length) id = result ? 'write' : 'practice';
       if (id === 'done' && !result && !written) id = 'practice';
       root.querySelectorAll('.eg-step').forEach((b) => {
@@ -191,11 +200,23 @@ export function render(app, onBack, ctx = {}) {
       else if (id === 'write') {
         stopView = mountWrite(view, u, wItems, {
           esc, rich, shuffle, pick, reduced, sayEn, stopEn, playSfx, scene: SCENE, grade,
-          onEnd: (w) => { written = w; finish(u, sum(result, written)); go('done'); },
+          onEnd: (w) => { written = w; finish(u, sum(result, written)); go(afterWrite()); },
+        });
+      } else if (id === 'para') {
+        const at = UNITS.indexOf(u);
+        stopView = mountPara(view, u, para, {
+          esc, rich, reduced, sayEn, stopEn, playSfx, scene: SCENE, grade,
+          learned: UNITS.slice(0, at + 1).map((x) => `Bài ${x.no}: ${x.en} (${x.vi})`).join('\n'),
+          focus: `${u.en}. ${String(u.rule || '').replace(/\*/g, '')}`.slice(0, 400),
+          saved: loadStore().units[u.id]?.para,
+          nextLabel: written || result ? 'Xong ▶' : '🏁 Về danh sách',
+          onSave: (p) => { store = loadStore(); (store.units[u.id] ||= {}).para = p; saveStore(store); },
+          // vào thẳng bước này (bài đã học từ trước): xong thì về danh sách
+          onDone: () => (written || result ? go('done') : showList()),
         });
       } else {
         if (!wItems.length) finish(u, result);
-        done(view, u, sum(result, written), () => { result = null; written = null; go('practice'); }, () => go('learn'), { result, written });
+        done(view, u, sum(result, written), () => { result = null; written = null; go('practice'); }, () => go('learn'), { result, written, para: !!loadStore().units[u.id]?.para?.done });
       }
     };
     root.querySelectorAll('.eg-step').forEach((b) => b.addEventListener('click', () => go(b.dataset.s)));
@@ -512,7 +533,7 @@ export function render(app, onBack, ctx = {}) {
         <div class="eg-done-card">
           <div class="eg-done-stars">${[1, 2, 3].map((k) => `<i class="${k <= n ? 'on' : ''}">★</i>`).join('')}</div>
           <h2>${n === 3 ? 'Tuyệt vời!' : n === 2 ? 'Làm tốt lắm!' : 'Cố lên, em làm được!'}</h2>
-          <p>Đúng ngay lần đầu: ${parts.result ? `✋ Luyện <b>${parts.result.right}/${parts.result.total}</b>` : ''}${parts.result && parts.written ? ' · ' : ''}${parts.written ? `✍️ Viết <b>${parts.written.right}/${parts.written.total}</b>` : ''}${!parts.result && !parts.written ? `<b>${r.right}/${r.total}</b> câu` : ''}</p>
+          <p>Đúng ngay lần đầu: ${parts.result ? `✋ Luyện <b>${parts.result.right}/${parts.result.total}</b>` : ''}${parts.result && parts.written ? ' · ' : ''}${parts.written ? `✍️ Viết <b>${parts.written.right}/${parts.written.total}</b>` : ''}${!parts.result && !parts.written ? `<b>${r.right}/${r.total}</b> câu` : ''}${parts.para ? ' · 📝 Đoạn văn <b>✓</b>' : ''}</p>
           <div class="eg-done-btns">
             ${n < 3 ? '<button type="button" class="eg-big eg-ghost eg-relearn">👀 Xem lại cách dùng</button>' : ''}
             <button type="button" class="eg-big eg-ghost eg-again">🔁 Luyện lại</button>

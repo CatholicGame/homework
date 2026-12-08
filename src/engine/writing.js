@@ -117,6 +117,14 @@ export async function requestEnglishCheck({ kind, task, model, text, grade, focu
   return askTeacher({ mode: 'english', kind, task, model, text, grade, ...(focus ? { focus } : {}) }, 'verdict');
 }
 
+/**
+ * 📐 Ngữ pháp bước 📝 Dịch đoạn: cô chấm cả đoạn bé dịch. learned = cấu trúc đã học tới bài này, focus = bài đang học.
+ * → { ok, praise, issues: [{ type: 'grammar'|'spelling'|'word'|'missing', text, fix, explain }] }. Lỗi như requestReview.
+ */
+export async function requestParagraphCheck({ vi, model, text, grade, learned, focus }) {
+  return askTeacher({ mode: 'engpara', vi, model, text, grade, learned, focus }, 'review');
+}
+
 async function askTeacher(payload, field) {
   let token = null;
   try { token = await getIdToken(); } catch { /* không mở được phiên: máy chủ trả 401 */ }
