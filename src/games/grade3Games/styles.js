@@ -223,6 +223,12 @@ export function injectGameStyles() {
     .g3g-dot-now { border: 2px solid #3B82F6; background: #DBEAFE; transform: scale(1.12); }
     .g3g-dot-ok { background: #DCFCE7; border: 2px solid #22C55E; }
     .g3g-dot-fail { background: #FFE4E6; border: 2px solid #FB7185; }
+    .g3g-dots-many { flex: 1 1 0; min-width: 6rem; gap: 2px; align-self: center; padding: 0.3rem 0.4rem; }
+    .g3g-dots-many .g3g-dot { flex: 1 1 0; width: auto; min-width: 2px; height: 0.9rem; font-size: 0; border-radius: 3px; border-width: 1px; border-style: solid; }
+    .g3g-dots-many .g3g-dot-now { transform: scaleY(1.35); }
+    .g3g-dots-many .g3g-dot-ok { background: #22C55E; }
+    .g3g-dots-many .g3g-dot-fail { background: #FB7185; }
+    .g3g-dots-many + .g3g-count { font-weight: 800; color: #1E3A5F; white-space: nowrap; font-size: clamp(0.85rem, 1.8vh + 0.3rem, 1.1rem); }
     .g3g-stage { flex: 1; min-height: 0; display: flex; }
     .g3g-stage > * { flex: 1; min-width: 0; min-height: 0; }
     .g3g-result { box-sizing: border-box; border-radius: 1rem; padding: 0.8rem 0.9rem; display: flex; flex-direction: column; gap: 0.55rem; animation: g3gUp .25s ease; }

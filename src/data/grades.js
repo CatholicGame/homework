@@ -107,6 +107,7 @@ export const GRADES = [
       { id: 'grade3-thandong', group: 'challenge', hidden: true, icon: '🎤', color: '#2F5FD0', title: 'Ai tài năng nhất?', desc: 'Lên ghế nóng trả lời 15 câu toán: bảng nhân chia, biểu thức, chu vi diện tích, số La Mã. Thắng sao, đổi trang phục 3D' },
       { id: 'tv3-weekly', group: 'tiengviet', icon: '📖', color: '#16A34A', title: 'Bài tập cuối tuần Tiếng Việt', desc: '35 tuần cả học kì I và II (Kết nối tri thức): đọc hiểu, chính tả, luyện từ và câu; làm xong có chữa bài từng câu' },
       { id: 'tv3-tools', group: 'tiengviet', icon: '🧰', color: '#0D9488', title: 'Công cụ Tiếng Việt 3', desc: 'Tập Một, Bài 1–32: xếp từ vào nhóm, tìm từ trong câu, ghép câu, kiểu câu, dấu câu, so sánh, chính tả… mỗi lượt đề mới' },
+      { id: 'tin3-review', group: 'tinhoc', icon: '💻', color: '#0EA5E9', title: 'Ôn tập Tin học 3', desc: 'Đề cương học kì I, 50 câu theo 7 chủ đề và thi thử: chọn đáp án rồi thực hành ngay trên hình (bộ phận máy tính, chuột, bàn phím, Internet, sắp xếp, sơ đồ hình cây)' },
       SPELL,
       writing('Viết đoạn văn theo đề, cô giáo chấm điểm, chỉ lỗi chính tả, gợi ý từ ngữ hay để em sửa bài'),
       ENGLISH,

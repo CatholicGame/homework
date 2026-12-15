@@ -97,11 +97,13 @@ function escapeHtml(str) {
 export const CHALLENGE_ID = 'challenge';
 export const TIENGVIET_ID = 'tiengviet';
 export const TIENGANH_ID = 'tienganh';
+export const TINHOC_ID = 'tinhoc';
 
 // Thẻ gom nhóm ở trang chủ: các thẻ có `group` = id của nhóm → trang danh sách riêng.
 const HUBS = {
   [TIENGVIET_ID]: { icon: '📚', color: '#DB2777', title: 'Tiếng Việt' },
   [TIENGANH_ID]: { icon: '🌍', color: '#2563EB', title: 'Tiếng Anh' },
+  [TINHOC_ID]: { icon: '💻', color: '#0EA5E9', title: 'Tin học' },
   [CHALLENGE_ID]: { icon: '🎮', color: '#E11D48', title: 'Challenge games' },
 };
 export const HUB_IDS = Object.keys(HUBS);
@@ -278,12 +280,14 @@ export function renderHome(app, navigate, { user, onSignOut, onSignIn } = {}) {
     const learn = all.filter(g => !g.group);
     const tv = all.filter(g => g.group === TIENGVIET_ID);
     const en = all.filter(g => g.group === TIENGANH_ID);
+    const tin = all.filter(g => g.group === TINHOC_ID);
     const games = all.filter(g => g.group === CHALLENGE_ID);
     const spins = getSpinStatus().spins;
     return [
       { id: 'learn', icon: '🧮', label: 'Toán', cards: learn },
       tv.length && { id: TIENGVIET_ID, icon: '📚', label: 'Tiếng Việt', cards: tv },
       en.length && { id: TIENGANH_ID, icon: '🌍', label: 'Tiếng Anh', cards: en },
+      tin.length && { id: TINHOC_ID, icon: '💻', label: 'Tin học', cards: tin },
       games.length && { id: CHALLENGE_ID, icon: '🎮', label: 'Trò chơi', cards: games, live: games.some(g => g.live) },
       { id: 'stats', icon: '📊', label: 'Kết quả' },
       { id: 'rank', icon: '🏆', label: 'Xếp hạng' },

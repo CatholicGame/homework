@@ -201,7 +201,8 @@ export function playRound(app, { game, level, onExit, onNextLevel, onQuit = null
       <div class="g3g-topbar">
         <button type="button" class="g3g-icon-btn" data-act="quit" aria-label="Thoát">✕</button>
         <div class="g3g-top-title">${game.icon} ${level.title}</div>
-        <div class="g3g-dots">${Array.from({ length: total }, (_, i) => `<span class="g3g-dot" data-dot="${i}"></span>`).join('')}</div>
+        <div class="g3g-dots${total > 12 ? ' g3g-dots-many' : ''}">${Array.from({ length: total }, (_, i) => `<span class="g3g-dot" data-dot="${i}"></span>`).join('')}</div>
+        ${total > 12 ? `<span class="g3g-count">1/${total}</span>` : ''}
         <button type="button" class="g3g-icon-btn g3g-orient-btn" data-act="orient" aria-label="Chọn chơi ngang hoặc dọc"></button>
         <button type="button" class="g3g-icon-btn" data-act="mute" aria-label="Bật/tắt tiếng">${isMuted() ? '🔇' : '🔊'}</button>
         ${document.fullscreenEnabled ? `<button type="button" class="g3g-icon-btn" data-act="full" aria-label="Toàn màn hình">⤢</button>` : ''}
@@ -227,6 +228,8 @@ export function playRound(app, { game, level, onExit, onNextLevel, onQuit = null
 
   function mark(i, cls) {
     app.querySelectorAll('.g3g-dot').forEach((d, k) => d.classList.toggle('g3g-dot-now', k === i && !cls));
+    const count = !cls && app.querySelector('.g3g-count');
+    if (count) count.textContent = `${i + 1}/${total}`;
     const dot = cls && app.querySelector(`[data-dot="${i}"]`);
     if (dot) { dot.classList.add(cls); dot.textContent = cls === 'g3g-dot-ok' ? '😊' : '😕'; }
   }

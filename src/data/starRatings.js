@@ -4862,6 +4862,16 @@ export const STAR_RATINGS = {
   'spell3:de-songxong-1': 3,
   'spell3:de-songxong-2': 3,
   'spell3:de-songxong-3': 3,
+  // tin3: Ôn tập Tin học 3 (tinHoc3.js) — một khoá cho mỗi chủ đề của đề cương và bài thi thử 10 câu
+  'tin3:cd-1': 3,
+  'tin3:cd-2': 3,
+  'tin3:cd-3': 2,
+  'tin3:cd-4': 2,
+  'tin3:cd-5': 3,
+  'tin3:cd-6': 3,
+  'tin3:cd-7': 3,
+  'tin3:thi-thu': 5,
+  'tin3:toan-bo': 5,
   // tvtool3: Công cụ Tiếng Việt 3 (tv3Tools.js) — một khoá cho mỗi bài (sao lần đầu làm xong 8 câu Luyện tập) và mỗi công cụ
   'tvtool3:bai-1': 2,
   'tvtool3:bai-2': 2,
