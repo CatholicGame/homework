@@ -422,6 +422,7 @@ function navigate(gameId, opts = {}) {
     'tv3-spell': () => import('./games/tv3Spell.js'),
     'tv3-tools': () => import('./games/tv3Tools.js'),
     'tin3-review': () => import('./games/tinHoc3.js'),
+    'en3-review': () => import('./games/english3Review.js'),
     'tv2-tools': () => import('./games/tv2Tools.js'),
     'life-skills': () => import('./games/lifeSkills.js'),
   };

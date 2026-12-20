@@ -110,6 +110,7 @@ export const GRADES = [
       { id: 'tin3-review', group: 'tinhoc', icon: '💻', color: '#0EA5E9', title: 'Ôn tập Tin học 3', desc: 'Đề cương học kì I, 50 câu theo 7 chủ đề và thi thử: chọn đáp án rồi thực hành ngay trên hình (bộ phận máy tính, chuột, bàn phím, Internet, sắp xếp, sơ đồ hình cây)' },
       SPELL,
       writing('Viết đoạn văn theo đề, cô giáo chấm điểm, chỉ lỗi chính tả, gợi ý từ ngữ hay để em sửa bài'),
+      { id: 'en3-review', group: 'tienganh', icon: '📝', color: '#0284C7', title: 'Đề cương Tiếng Anh 3', desc: 'Ôn tập cuối học kì I, Global Success Unit 1–10: lý thuyết từng Unit có giọng đọc, 4 đề luyện tập và bài tập bổ sung. Làm hết mới nộp bài, câu sai có giải thích' },
       ENGLISH,
       EN_GRAMMAR,
       DAUTRUONG_EN,
