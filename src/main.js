@@ -386,6 +386,7 @@ function navigate(gameId, opts = {}) {
     'pre5-photo': () => import('./games/preschoolPhoto.js'),
     'pre6-flash': () => import('./games/preschoolFlash.js'),
     'pre7-color': () => import('./games/preschoolColor.js'),
+    'pre8-english': () => import('./games/preschoolEnglish.js'),
     'grade1-workbook': () => import('./games/grade1Workbook.js'),
     'grade1-workbook-2': () => import('./games/grade1Workbook2.js'),
     'grade1-tests': () => import('./games/grade3Worksheet.js').then(m => ({ render: m.grade1Render })),

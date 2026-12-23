@@ -22,6 +22,7 @@ export function setMuted(on) {
   muted = on;
   try { localStorage.setItem(MUTE_KEY, on ? '1' : '0'); } catch { /* storage unavailable */ }
   if (on) stopSpeaking();
+  window.dispatchEvent(new Event('pk-mute')); // giọng tiếng Anh (play8.js) dừng theo
 }
 
 // ── Giọng đọc ────────────────────────────────────────────────────────────────

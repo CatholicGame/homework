@@ -1,0 +1,9 @@
+<!doctype html>
+<!-- Bản thử một sách Tiền tiểu học: /scripts/pre-dev.html?m=preschoolEnglish -->
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/src/styles/global.css"><style>body { margin: 0; } #app { position: fixed; inset: 0; overflow: auto; }</style></head>
+<body><div id="app"></div>
+<script type="module">
+  const m = new URLSearchParams(location.search).get('m') || 'preschoolEnglish';
+  const { render } = await import(/* @vite-ignore */ `/src/games/${m}.js`);
+  render(document.getElementById('app'), () => { document.getElementById('app').textContent = 'home'; });
+</script></body></html>

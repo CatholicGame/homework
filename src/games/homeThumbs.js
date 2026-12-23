@@ -249,6 +249,10 @@ const SCENES = {
     + [[-48, -6, '#EF4444'], [-26, -22, '#FACC15'], [2, -24, '#3B82F6'], [28, -16, '#22C55E'], [48, 0, '#A855F7'], [-38, 16, '#F97316']].map(([x, y, c]) => `<ellipse cx="${x}" cy="${y}" rx="9" ry="7.5" fill="${c}" stroke="${LINE}" stroke-width="0.8"/>`).join('')
     + `<path d="M40 -60 L-4 6" stroke="#B45309" stroke-width="5" stroke-linecap="round"/><path d="M-4 6 L-10 16 L0 12 Z" fill="#EF4444" stroke="${LINE}" stroke-width="0.8"/></g>`
     + star(46, 50, 10) + star(276, 42, 8, '#F472B6'),
+  // Bé Học Tiếng Anh: ba thẻ hình và bong bóng "Hello!"
+  'pre8-english': () => room('#EFF6FF', { win: null })
+    + [[72, -8, '#FEE2E2', apple(0, 2, 17)], [160, 0, '#FEF9C3', `<circle r="17" fill="#FDE047" stroke="${LINE}" stroke-width="1.2"/><g stroke="#F59E0B" stroke-width="4" stroke-linecap="round">${[0, 45, 90, 135, 180, 225, 270, 315].map(a => `<path d="M0 -23 V-28" transform="rotate(${a})"/>`).join('')}</g><circle cx="-6" cy="-3" r="2.2" fill="#3F3A40"/><circle cx="6" cy="-3" r="2.2" fill="#3F3A40"/><path d="M-7 5 Q0 12 7 5" fill="none" stroke="#3F3A40" stroke-width="2" stroke-linecap="round"/>`], [248, 8, '#DBEAFE', `<g transform="translate(0 12)">${bird(0, -8, 1.1, '#38BDF8')}</g>`]].map(([x, r, c, pic]) => `<g transform="translate(${x} 132) rotate(${r}) scale(.86)">${shadow(2, 46, 34, 3)}<rect x="-36" y="-42" width="72" height="84" rx="10" fill="${c}" stroke="${LINE}" stroke-width="1.2"/>${pic}</g>`).join('')
+    + `<path d="M92 24 H228 a14 14 0 0 1 14 14 V60 a14 14 0 0 1 -14 14 H172 L160 88 L150 74 H92 a14 14 0 0 1 -14 -14 V38 a14 14 0 0 1 14 -14 Z" fill="#fff" stroke="${LINE}" stroke-width="1.4"/>${txt(160, 59, 'Hello!', { s: 30, c: '#2563EB', w: 900 })}`,
   // Bài tập cuối tuần Tiếng Việt: sách mở, chữ Aa
   'tv3-weekly': (c) => room('#F0FDF4') + person(258, 196, 'na', 'hold', { s: 0.92, prop: 'book', mood: 'joy' }) + desk(146)
     + notebook(132, 170, c, { left: [['Ông em'], ['trồng cây']], right: [['Aa Bb'], ['học, đọc']], w: 168, h: 96 }),

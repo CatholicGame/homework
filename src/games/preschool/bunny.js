@@ -41,6 +41,7 @@ const EYES = {
   wink: `<ellipse cx="82" cy="72" rx="7.5" ry="9.5" fill="${INK}"/><circle cx="84.5" cy="68" r="3" fill="#fff"/><path d="M109 76Q118 62 127 76" stroke="${INK}" stroke-width="5" fill="none" stroke-linecap="round"/>`,
   heart: [82, 118].map(x => `<g class="bn-beat" style="transform-origin:${x}px 73px">${heart(x, 73, 10, '#FF4D6D')}</g>`).join(''),
   wide: [82, 118].map(x => `<ellipse cx="${x}" cy="71" rx="9" ry="11.5" fill="${INK}"/><circle cx="${x + 3}" cy="66" r="3.6" fill="#fff"/><circle cx="${x - 3}" cy="76" r="1.6" fill="#fff"/>`).join(''),
+  sleep: [82, 118].map(x => `<path d="M${x - 9} 71Q${x} 81 ${x + 9} 71" stroke="${INK}" stroke-width="5" fill="none" stroke-linecap="round"/>`).join(''),
   firm: [82, 118].map(x => `<ellipse cx="${x}" cy="73" rx="7.5" ry="8.5" fill="${INK}"/><circle cx="${x + 2.5}" cy="70" r="2.8" fill="#fff"/>`).join('')
     + `<path d="M71 56L91 62M129 56L109 62" stroke="${INK}" stroke-width="4" fill="none" stroke-linecap="round"/>`,
 };
@@ -158,3 +159,6 @@ export function bunnyWin() {
   const trophy = `<g class="bn-trophy"><path d="M140 34H176V48Q176 70 158 72Q140 70 140 48Z" fill="${GOLD}" ${S(3.5)}/><path d="M140 40Q128 40 130 52Q132 60 142 60M176 40Q188 40 186 52Q184 60 174 60" stroke="${INK}" stroke-width="3.5" fill="none"/><rect x="153" y="72" width="10" height="8" fill="${GOLD}" ${S(3)}/>${star(158, 52, 8, 3.5, '#fff', 2)}</g>`;
   return `<svg class="bn bn-win" viewBox="-6 -44 212 248" aria-hidden="true">${body({ arms: 'raise', medal: true, front: trophy })}</svg>`;
 }
+
+// Thỏ làm động tác trong Bé Học Tiếng Anh (preschool/english/art.js).
+export { body as bunnyBody, note as bunnyNote };
