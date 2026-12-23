@@ -109,6 +109,7 @@ export const GRADES = [
       { id: 'tv3-weekly', group: 'tiengviet', icon: '📖', color: '#16A34A', title: 'Bài tập cuối tuần Tiếng Việt', desc: '35 tuần cả học kì I và II (Kết nối tri thức): đọc hiểu, chính tả, luyện từ và câu; làm xong có chữa bài từng câu' },
       { id: 'tv3-tools', group: 'tiengviet', icon: '🧰', color: '#0D9488', title: 'Công cụ Tiếng Việt 3', desc: 'Tập Một, Bài 1–32: xếp từ vào nhóm, tìm từ trong câu, ghép câu, kiểu câu, dấu câu, so sánh, chính tả… mỗi lượt đề mới' },
       { id: 'tin3-review', group: 'tinhoc', icon: '💻', color: '#0EA5E9', title: 'Ôn tập Tin học 3', desc: 'Đề cương học kì I, 50 câu theo 7 chủ đề và thi thử: chọn đáp án rồi thực hành ngay trên hình (bộ phận máy tính, chuột, bàn phím, Internet, sắp xếp, sơ đồ hình cây)' },
+      { id: 'cn3-review', group: 'tinhoc', icon: '⚙️', color: '#0D9488', title: 'Ôn tập Công nghệ 3', desc: 'Đề cương cuối học kì I: kiến thức 6 bài có phòng thực hành (bật đèn học, quạt điện, dò đài, xem ti vi, tìm chỗ nguy hiểm), 20 câu trắc nghiệm và 4 câu tự luận. Làm hết mới nộp bài, câu sai có giải thích' },
       SPELL,
       writing('Viết đoạn văn theo đề, cô giáo chấm điểm, chỉ lỗi chính tả, gợi ý từ ngữ hay để em sửa bài'),
       { id: 'en3-review', group: 'tienganh', icon: '📝', color: '#0284C7', title: 'Đề cương Tiếng Anh 3', desc: 'Ôn tập cuối học kì I, Global Success Unit 1–10: lý thuyết từng Unit có giọng đọc, 4 đề luyện tập và bài tập bổ sung. Làm hết mới nộp bài, câu sai có giải thích' },

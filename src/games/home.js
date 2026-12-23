@@ -103,7 +103,7 @@ export const TINHOC_ID = 'tinhoc';
 const HUBS = {
   [TIENGVIET_ID]: { icon: '📚', color: '#DB2777', title: 'Tiếng Việt' },
   [TIENGANH_ID]: { icon: '🌍', color: '#2563EB', title: 'Tiếng Anh' },
-  [TINHOC_ID]: { icon: '💻', color: '#0EA5E9', title: 'Tin học' },
+  [TINHOC_ID]: { icon: '💻', color: '#0EA5E9', title: 'Tin học, Công nghệ' },
   [CHALLENGE_ID]: { icon: '🎮', color: '#E11D48', title: 'Challenge games' },
 };
 export const HUB_IDS = Object.keys(HUBS);
@@ -287,7 +287,7 @@ export function renderHome(app, navigate, { user, onSignOut, onSignIn } = {}) {
       { id: 'learn', icon: '🧮', label: 'Toán', cards: learn },
       tv.length && { id: TIENGVIET_ID, icon: '📚', label: 'Tiếng Việt', cards: tv },
       en.length && { id: TIENGANH_ID, icon: '🌍', label: 'Tiếng Anh', cards: en },
-      tin.length && { id: TINHOC_ID, icon: '💻', label: 'Tin học', cards: tin },
+      tin.length && { id: TINHOC_ID, icon: '💻', label: 'Tin học, Công nghệ', cards: tin },
       games.length && { id: CHALLENGE_ID, icon: '🎮', label: 'Trò chơi', cards: games, live: games.some(g => g.live) },
       { id: 'stats', icon: '📊', label: 'Kết quả' },
       { id: 'rank', icon: '🏆', label: 'Xếp hạng' },
