@@ -56,7 +56,7 @@ export function validate(s) {
     const cw = tw === 2; // tổng lệch 2: vặn thêm một nấc xuôi kim đồng hồ là về 0
     const pc = corners.find((p) => p.p.every((v) => v === 1)), at3 = clockwise(pc).map((f) => at(...pc.p, f)), fixed = [...s];
     at3.forEach((c, i) => { fixed[at3[(i + (cw ? 1 : 2)) % 3]] = s[c]; });
-    return { ok: false, kind: 'van', why: 'goc', cells: at3, fixed: fixed.join(''), msg: `Em so lại 6 mặt trước. Nếu giống hết thì một góc đã bị vặn lúc chơi. Cầm góc viền hồng của khối thật, vặn riêng góc đó ${cw ? 'xuôi' : 'ngược'} chiều kim đồng hồ một nấc, rồi bấm Đã vặn.` };
+    return { ok: false, kind: 'van', why: 'goc', cells: at3, fixed: fixed.join(''), p: pc.p, cw, msg: `Em so lại 6 mặt trước. Nếu giống hết thì một góc đã bị vặn lúc chơi. Cầm góc viền hồng của khối thật, vặn riêng góc đó ${cw ? 'xuôi' : 'ngược'} chiều kim đồng hồ một nấc, rồi bấm Đã vặn.` };
   }
   if (odd && !flipped && !tw) {
     // Hai cạnh như bị đổi chỗ: thường là đỏ và cam đọc nhầm cho nhau.

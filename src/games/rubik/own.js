@@ -128,7 +128,8 @@ function mountPick(app, { bg, sound, onBack, onCamera, onPaint, onOpen }) {
 
 /** scan: kết quả ghép từ ảnh chụp (scan.js resolve), để bé so lại với khối thật. */
 function mountPaint(app, { bg, sound, onBack, onSolve, onCamera, scan }) {
-  let paint = [...loadOwn().paint], face = ORDER.find((f) => cells[f].some((i) => paint[i] === '.')) || 'F', color = 'U', bad = new Set(), fixed = null; // fixed: khối sau khi vặn lại góc
+  let paint = [...loadOwn().paint], face = ORDER.find((f) => cells[f].some((i) => paint[i] === '.')) || 'F', color = 'U', bad = new Set();
+  let fixed = null, was = null, busy = false; // fixed: kết quả kiểm có góc cần vặn; was: khối trước khi vặn, đang chờ bé so lại; busy: góc đang xoay
   app.innerHTML = `<div class="rb rb-play rb-own"><div class="rb-bg">${bg}</div>
     <header class="rb-top"><button type="button" class="rb-round" data-act="back" aria-label="Quay lại">‹</button><h1>🎨 Khối của em</h1><button type="button" class="rb-swap" data-act="flat"></button>${sound}</header>
     <div class="rb-main"><section class="rb-stage"><div class="rb-cube"></div><div class="rb-face"></div>
@@ -144,7 +145,7 @@ function mountPaint(app, { bg, sound, onBack, onSolve, onCamera, scan }) {
   const view = createCubeView($('.rb-cube'), { state: paint.join(''), paint: true, onTap: (pc, i) => tap(i), onFace: turnTo });
   let flat = false;
   try { flat = localStorage.getItem(FLAT_KEY) === '1'; } catch { /* storage unavailable */ }
-  const showMode = () => { $('.rb-cube').style.visibility = flat ? 'hidden' : 'visible'; $('.rb-face').style.visibility = flat ? 'visible' : 'hidden'; A('flat').textContent = flat ? '🧊 Khối 3D' : '▦ Từng mặt'; if (flat) $('.rb-send').hidden = true; A('json').style.visibility = !flat && ORDER.every(full) ? 'visible' : 'hidden'; };
+  const showMode = () => { $('.rb-cube').style.visibility = flat ? 'hidden' : 'visible'; $('.rb-face').style.visibility = flat ? 'visible' : 'hidden'; A('flat').textContent = flat ? '🧊 Khối 3D' : '▦ Từng mặt'; if (flat) $('.rb-send').hidden = true; A('json').style.visibility = !flat && !was && ORDER.every(full) ? 'visible' : 'hidden'; };
   const hex = (c) => (c === '.' ? '' : COLORS[c].hex);
   const mid = (f) => paint[CENTER[f]];
   const full = (f) => cells[f].every((i) => paint[i] !== '.');
@@ -158,7 +159,7 @@ function mountPaint(app, { bg, sound, onBack, onSolve, onCamera, scan }) {
     refresh();
   }
   function refresh() {
-    view.setBad(bad); view.setState(paint.join(''));
+    view.setBad(was ? new Set(was.r.cells) : bad); view.setState(paint.join(''));
     app.querySelectorAll('.rb-grid button, .rb-mini i').forEach((b) => {
       const i = Number(b.dataset.i), c = paint[i], grid = b.tagName === 'BUTTON';
       b.style.background = hex(c);
@@ -179,14 +180,19 @@ function mountPaint(app, { bg, sound, onBack, onSolve, onCamera, scan }) {
       b.classList.toggle('is-bad', wrong);
     });
     const all = ORDER.every(full);
-    A('json').style.visibility = all && !flat ? 'visible' : 'hidden';
+    A('json').style.visibility = all && !flat && !was ? 'visible' : 'hidden';
     if (!all) $('.rb-send').hidden = true;
-    A('prev').style.visibility = face === ORDER[0] ? 'hidden' : 'visible';
-    A('next').textContent = fixed ? 'Đã vặn ✓' : all ? 'Kiểm tra ✓' : 'Mặt tiếp ›';
-    A('next').disabled = !all && !full(face);
+    A('prev').style.visibility = !was && face === ORDER[0] ? 'hidden' : 'visible';
+    A('prev').textContent = was ? '↩ Chưa giống' : '‹ Trước';
+    A('wipe').hidden = !!was; // bước so lại chỉ còn hai nút lớn
+    if (onCamera) A('camera').hidden = !!was;
+    A('next').textContent = was ? 'Bắt đầu giải' : fixed ? 'Đã vặn ✓' : all ? 'Kiểm tra ✓' : 'Mặt tiếp ›';
+    A('next').disabled = busy || (!all && !full(face));
+    A('prev').disabled = busy;
     A('next').classList.toggle('is-hot', !A('next').disabled);
   }
   function tap(i) {
+    if (was) { if (!busy) tell('Khối thật khác hình thì em bấm Chưa giống.'); return; }
     const side = STICKERS[i].f; // chạm ô của mặt kề trên khối 3D cũng tô được, khối không xoay đi
     fixed = null;
     if (isCenter.has(i)) {
@@ -202,7 +208,7 @@ function mountPaint(app, { bg, sound, onBack, onSolve, onCamera, scan }) {
     refresh();
   }
   const TOP = { U: 'B', D: 'F' }; // các mặt hông: vàng ở trên
-  const compare = (f) => `Mặt tâm ${nameOf(mid(f))}, ${nameOf(mid(TOP[f] || 'U'))} ở trên. Em so với khối thật, ô nào khác thì chọn màu rồi chạm ô đó.`;
+  const compare = (f) => `Mặt tâm ${nameOf(mid(f))}, ${nameOf(mid(TOP[f] || 'U'))} ở trên. Em so với khối thật, ô nào khác thì ${was ? 'bấm Chưa giống' : 'chọn màu rồi chạm ô đó'}.`;
   function go(f) { face = f; view.setFace(f); drawFace(); tell(ORDER.every(full) ? compare(f) : HOLD[f](nameOf(mid(f)))); }
   /** Bé kéo khối 3D sang mặt khác: ô mặt bên dưới đổi theo ngay, thả tay mới đọc lời dặn. */
   function turnTo(f, dropped) { if (f !== face) { face = f; drawFace(); } if (dropped) tell(compare(f)); }
@@ -211,8 +217,26 @@ function mountPaint(app, { bg, sound, onBack, onSolve, onCamera, scan }) {
     if (bad.size && !cells[face].some((i) => bad.has(i))) face = ORDER.find((f) => cells[f].some((i) => bad.has(i)));
     view.setFace(face); drawFace();
   }
+  /** Bấm Đã vặn: góc trên hình vặn theo khối thật rồi chờ bé so lại; chưa lưu gì cho tới khi bấm Bắt đầu giải. */
+  async function twisted() {
+    was = { paint, r: fixed }; fixed = null; busy = true; bad = new Set();
+    if (flat) { flat = false; showMode(); }
+    face = 'F'; drawFace();
+    tell('Em nhìn góc viền hồng trên hình đang vặn.');
+    await view.setFace('F');
+    await view.twist(was.r.p, was.r.cw, was.r.fixed);
+    busy = false; paint = [...was.r.fixed]; refresh();
+    tell('Khối thật bây giờ phải giống hình này. Em so 3 ô ở góc viền hồng. Giống rồi thì bấm Bắt đầu giải.');
+  }
+  function untwist() {
+    const { r } = was;
+    paint = was.paint; was = null; fixed = r;
+    mark(r.cells);
+    tell(`Hình trở lại như lúc em tô. Em cầm góc viền hồng của khối thật, vặn riêng góc đó ${r.cw ? 'xuôi' : 'ngược'} chiều kim đồng hồ một nấc, rồi bấm Đã vặn.`);
+  }
   function check() {
-    if (fixed) { paint = [...fixed]; fixed = null; saveOwn({ paint: paint.join('') }); }
+    if (fixed) { twisted(); return; }
+    if (was) { was = null; saveOwn({ paint: paint.join('') }); }
     const s = paint.join(''), r = validate(s);
     keep(s);
     if (r.ok) {
@@ -221,13 +245,13 @@ function mountPaint(app, { bg, sound, onBack, onSolve, onCamera, scan }) {
       sfx.ding(); saveOwn({ cur: s }); onSolve(s);
       return;
     }
-    sfx.boing(); fixed = r.fixed || null; mark(r.cells); tell(r.msg);
+    sfx.boing(); fixed = r.fixed ? r : null; mark(r.cells); tell(r.msg);
   }
   app.querySelectorAll('[data-c]').forEach((b) => { b.onclick = () => { color = b.dataset.c; sfx.tap(); refresh(); }; });
-  app.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => { sfx.tap(); go(b.dataset.f); }; });
+  app.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => { if (busy) return; sfx.tap(); go(b.dataset.f); }; });
   A('back').onclick = onBack;
   if (onCamera) A('camera').onclick = () => { sfx.tap(); onCamera(face); };
-  A('flat').onclick = () => { sfx.tap(); flat = !flat; try { localStorage.setItem(FLAT_KEY, flat ? '1' : '0'); } catch { /* storage unavailable */ } showMode(); };
+  A('flat').onclick = () => { if (busy) return; sfx.tap(); flat = !flat; try { localStorage.setItem(FLAT_KEY, flat ? '1' : '0'); } catch { /* storage unavailable */ } showMode(); };
   A('json').onclick = () => { sfx.tap(); $('.rb-send').hidden = false; };
   app.querySelectorAll('[data-send]').forEach((b) => {
     b.onclick = async () => {
@@ -245,7 +269,7 @@ function mountPaint(app, { bg, sound, onBack, onSolve, onCamera, scan }) {
       $('.rb-send').hidden = true;
     };
   });
-  A('prev').onclick = () => { sfx.tap(); go(ORDER[ORDER.indexOf(face) - 1]); };
+  A('prev').onclick = () => { sfx.tap(); if (was) { untwist(); return; } go(ORDER[ORDER.indexOf(face) - 1]); };
   A('wipe').onclick = () => { sfx.swish(); fixed = null; cells[face].forEach((i) => { if (!isCenter.has(i)) paint[i] = '.'; bad.delete(i); }); saveOwn({ paint: paint.join('') }); refresh(); };
   A('next').onclick = () => { sfx.tap(); if (ORDER.every(full)) check(); else go(ORDER.find((f, k) => k > ORDER.indexOf(face) && !full(f)) || ORDER.find((f) => !full(f))); };
   if (import.meta.env.DEV) window.__rubikOwn = { view, cells, order: ORDER, paint: () => paint.join('') };
@@ -256,7 +280,7 @@ function mountPaint(app, { bg, sound, onBack, onSolve, onCamera, scan }) {
     tell(bad.size ? `App nhận đủ 6 mặt, còn ${bad.size} ô viền hồng nhìn chưa rõ. Em so với khối thật rồi bấm Kiểm tra.` : 'App nhận đủ 6 mặt và đã lưu khối. Em so với khối thật, giống thì bấm Kiểm tra.');
   } else {
     const r = validate(scan.state);
-    fixed = r.fixed || null;
+    fixed = r.fixed ? r : null;
     mark(r.cells);
     tell(r.why ? r.msg : bad.size ? 'Có ô app nhìn chưa đúng. Em tô lại các ô viền hồng, hoặc chọn mặt đó rồi bấm Chụp.' : 'App chưa ghép được khối. Em so từng mặt với khối thật, mặt nào khác thì bấm Chụp để chụp lại.');
   }

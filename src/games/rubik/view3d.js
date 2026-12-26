@@ -134,6 +134,16 @@ export function createCubeView(host, { state, onMove = () => {}, onTap = () => {
     cur = next;
     paint();
   }
+  /** Vặn riêng góc ở vị trí p một nấc tại chỗ (khối thật bị vặn góc), nhấc nhẹ ra ngoài cho dễ thấy. */
+  async function twist(p, cw, next, ms = 1100) {
+    const { g } = cubies.find((c) => c.pc.p.every((v, i) => v === p[i])), out = new THREE.Vector3(...p), axis = out.clone().normalize();
+    turning = true;
+    await animate(ms, (k) => { g.quaternion.setFromAxisAngle(axis, ((cw ? -2 : 2) * Math.PI / 3) * k); g.position.copy(out).addScaledVector(axis, 0.45 * Math.sin(Math.PI * k)); });
+    g.quaternion.identity(); g.position.copy(out);
+    turning = false;
+    cur = next;
+    paint();
+  }
   const rest = () => (peek ? PEEK : home);
   function glide(to, ms = 380) {
     const from = root.quaternion.clone();
@@ -242,7 +252,7 @@ export function createCubeView(host, { state, onMove = () => {}, onTap = () => {
   raf = requestAnimationFrame(loop);
 
   return {
-    turn, setArrow,
+    turn, twist, setArrow,
     setState(s) { cur = s; paint(); },
     /** Viền hồng quanh khối nhỏ mang bộ màu này (đi theo khối khi xoay). */
     setGlow(colors) { glow = colors; paint(); },

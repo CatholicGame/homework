@@ -64,7 +64,8 @@
 .rb-pad button:active { transform: translateY(2px); background: #EFF6FF; }
 .rb-pad .is-hot { background: #FFE4E6; border-color: #E11D48; animation: rb-pulse 1.3s ease-in-out infinite; }
 .rb-acts { flex: 0 0 11cqh; display: flex; gap: .4rem; }
-.rb-acts button { flex: 1 1 0; min-width: 0; border: 1px solid #CBD5E1; border-radius: 14px; background: #fff; font-weight: 700; font-size: clamp(.8rem, min(3.1cqw, 3.8cqh), 1.15rem); padding: 0 .2rem; }
+.rb-acts button { flex: 1 1 0; min-width: 0; border: 1px solid #CBD5E1; border-radius: 14px; background: #fff; font-weight: 700; font-size: clamp(.8rem, min(3.1cqw, 3.8cqh), 1.15rem); padding: 0 .2rem; white-space: nowrap; }
+.rb-acts button[hidden] { display: none; }
 .rb-acts [data-act="hint"] { background: #FEF9C3; border-color: #FACC15; }
 .rb-acts [data-act="next"] { background: #2563EB; border-color: #1D4ED8; color: #fff; }
 .rb-acts [data-act="next"]:disabled { background: #E2E8F0; border-color: #CBD5E1; color: #64748B; cursor: default; }
