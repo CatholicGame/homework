@@ -1,10 +1,10 @@
 /**
  * 📷 Chụp 6 mặt khối thật (own.js mở): đưa mặt khối vào khung 3×3, chụp từng mặt, đủ 6 mặt thì scan.js ghép thành khối.
- * Bốn dải quanh khung = tâm của mặt kề, cho biết cầm khối chiều nào. Ảnh chỉ đọc màu 9 ô ngay trên máy, không lưu, không gửi đi.
+ * Khối 3D bên cạnh tự xoay tới mặt cần chụp, mặt tham chiếu ở trên, để bé cầm khối thật theo. Bốn dải quanh khung = tâm của mặt kề, cho biết cầm khối chiều nào. Ảnh chỉ đọc màu 9 ô ngay trên máy, không lưu, không gửi đi.
  */
 import { COLORS } from './cube.js';
-import { VIEW, ORDER, guess, sameShot, plain } from './scan.js';
-import { buddy } from './art.js';
+import { VIEW, ORDER, CELLS, CENTER, guess, sameShot, plain } from './scan.js';
+import { createCubeView } from './view3d.js';
 import { say, sfx } from '../preschool/fx.js';
 
 export const canUseCamera = () => !!navigator.mediaDevices?.getUserMedia;
@@ -14,7 +14,7 @@ const AIM = 0.8;   // khung 3×3 so với phần đang hiện (khớp .rb-aim in
 const PX = 60;     // mỗi ô khi đọc màu
 const PATCH = 24;  // chỉ đọc giữa ô, tránh viền đen và ô bên cạnh
 const TOP = { F: 'U', R: 'U', B: 'U', L: 'U', U: 'B', D: 'F' };
-const ask = (f) => `Đưa mặt có tâm ${COLORS[f].name} vào khung, ${COLORS[TOP[f]].name} ở cạnh trên. Khít 9 ô thì bấm Chụp.`;
+const ask = (f) => `Cầm khối giống hình: tâm ${COLORS[f].name} ở giữa, ${COLORS[TOP[f]].name} ở trên. Khít 9 ô thì bấm Chụp.`;
 
 /** shots: { mặt: 9 màu } đã chụp trước đó (sửa thẳng vào đây). onDone: đủ 6 mặt. Trả về hàm dọn. */
 export function mountCamera(app, { bg, sound, shots, start, onBack, onPaint, onDone }) {
@@ -23,7 +23,7 @@ export function mountCamera(app, { bg, sound, shots, start, onBack, onPaint, onD
     <header class="rb-top"><button type="button" class="rb-round" data-act="back" aria-label="Quay lại">‹</button><h1>📷 Chụp 6 mặt</h1><button type="button" class="rb-swap" data-act="paint">🎨 Tô tay</button>${sound}</header>
     <div class="rb-main"><section class="rb-stage"><div class="rb-face">${[0, 1, 2, 3].map((k) => `<span class="rb-near rb-near-${k}"><em></em></span>`).join('')}
         <div class="rb-lens"><video playsinline muted autoplay></video><div class="rb-aim">${'<i><b></b></i>'.repeat(9)}</div><p hidden></p></div></div></section>
-      <section class="rb-side"><div class="rb-say">${buddy()}<p></p></div>
+      <section class="rb-side"><div class="rb-say"><div class="rb-guide" aria-hidden="true"></div><p></p></div>
         <div class="rb-tabs">${ORDER.map((f) => `<button type="button" data-f="${f}" aria-label="Mặt tâm ${COLORS[f].name}"><span class="rb-mini">${'<i></i>'.repeat(9)}</span><b></b></button>`).join('')}</div>
         <button type="button" class="rb-snap" data-act="snap"></button>
         <div class="rb-acts"><button type="button" data-act="wipe">🧹 Chụp lại từ đầu</button><button type="button" data-act="flip">🔄 Đổi camera</button></div>
@@ -31,6 +31,9 @@ export function mountCamera(app, { bg, sound, shots, start, onBack, onPaint, onD
   const $ = (q) => app.querySelector(q), A = (k) => $(`[data-act="${k}"]`);
   const tell = (t) => { $('.rb-say p').textContent = t; say(t); };
   const video = $('video'), note = $('.rb-lens p'), dots = [...app.querySelectorAll('.rb-aim b')];
+  /** Khối mẫu: ô tâm có sẵn màu, mặt chụp rồi thì hiện màu app đoán. */
+  const model = () => { const s = Array(54).fill('.'); ORDER.forEach((f) => { shots[f]?.forEach((v, i) => { s[CELLS[f][i]] = guess(v); }); s[CENTER[f]] = f; }); return s.join(''); };
+  const cube = createCubeView($('.rb-guide'), { state: model(), paint: true, guide: true });
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = PX * 3;
   const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -55,6 +58,8 @@ export function mountCamera(app, { bg, sound, shots, start, onBack, onPaint, onD
     if (mirror) [near[1], near[3]] = [near[3], near[1]];
     near.forEach((f, k) => { const e = $(`.rb-near-${k}`); e.style.setProperty('--c', COLORS[f].hex); e.firstChild.textContent = COLORS[f].name; });
     $('.rb-lens').classList.toggle('is-mirror', mirror);
+    $('.rb-guide').classList.toggle('is-mirror', mirror); // khối mẫu soi gương theo, cho khớp hình camera
+    cube.setState(model());
     app.querySelectorAll('[data-f]').forEach((b) => {
       const f = b.dataset.f, s = shots[f];
       b.setAttribute('aria-pressed', String(f === face));
@@ -66,7 +71,7 @@ export function mountCamera(app, { bg, sound, shots, start, onBack, onPaint, onD
     snap.textContent = !stream && !opening ? '🔁 Bật lại camera' : shots[face] ? '📷 Chụp lại mặt này' : '📷 Chụp';
     snap.disabled = !!opening;
   }
-  function go(f, first = '') { face = f; warned = ''; draw(); tell(first + ask(f)); }
+  function go(f, first = '') { face = f; warned = ''; cube.setFace(f); draw(); tell(first + ask(f)); }
 
   function stop() { stream?.getTracks().forEach((t) => t.stop()); stream = null; }
   async function open() {
@@ -131,7 +136,7 @@ export function mountCamera(app, { bg, sound, shots, start, onBack, onPaint, onD
   // Điện thoại tắt camera khi rời ứng dụng: quay lại thì mở lại.
   const wake = () => { if (!document.hidden && !dead && stream?.getVideoTracks()[0].readyState === 'ended') open(); };
   document.addEventListener('visibilitychange', wake);
-  function dispose() { dead = true; clearInterval(timer); document.removeEventListener('visibilitychange', wake); stop(); }
+  function dispose() { if (dead) return; dead = true; clearInterval(timer); document.removeEventListener('visibilitychange', wake); stop(); cube.dispose(); }
 
   A('back').onclick = onBack;
   A('paint').onclick = () => { sfx.tap(); onPaint(); };

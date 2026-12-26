@@ -13,9 +13,12 @@ const AXES = [new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 1, 0), new THREE.
 const PEEK = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, -CAM.x / CAM.z).normalize(), Math.PI);
 /** Đưa mặt ra trước theo cách cầm khi tô, hơi ngửa về phía bé để thấy rõ mặt đó mà vẫn thấy hai mặt kề. */
 const FACING = new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(AXES[2], CAM), 0.42);
-const faceTurn = (f) => {
+/** Khối mẫu ở màn chụp (guide): đứng thẳng, ngửa nhiều để thấy rõ tâm mặt trước và tâm mặt trên. */
+const GUIDE = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(CAM, new THREE.Vector3(), AXES[1]))
+  .multiply(new THREE.Quaternion().setFromAxisAngle(AXES[0], 0.66)).multiply(new THREE.Quaternion().setFromAxisAngle(AXES[1], -0.34));
+const faceTurn = (f, base = FACING) => {
   const [axis, angle] = { F: [1, 0], R: [1, -1], B: [1, 2], L: [1, 1], U: [0, 1], D: [0, -1] }[f];
-  return FACING.clone().multiply(new THREE.Quaternion().setFromAxisAngle(AXES[axis], (angle * Math.PI) / 2));
+  return base.clone().multiply(new THREE.Quaternion().setFromAxisAngle(AXES[axis], (angle * Math.PI) / 2));
 };
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2);
 
@@ -26,7 +29,7 @@ function stickerShape(w, r) {
   return new THREE.ShapeGeometry(s, 6);
 }
 
-export function createCubeView(host, { state, onMove = () => {}, onTap = () => {}, paint: painting = false }) {
+export function createCubeView(host, { state, onMove = () => {}, onTap = () => {}, paint: painting = false, guide = false }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   host.appendChild(renderer.domElement);
@@ -239,7 +242,7 @@ export function createCubeView(host, { state, onMove = () => {}, onTap = () => {
     setDim(fn) { dim = fn; paint(); },
     /** Khối nhỏ có ô nghi sai: viền hồng. */
     setBad(set) { bad = set; paint(); },
-    setFace(f) { home = faceTurn(f); return glide(home, 520); },
+    setFace(f) { home = faceTurn(f, guide ? GUIDE : FACING); return glide(home, 520); },
     async setPeek(on) { peek = on; await glide(rest()); },
     dispose() {
       dead = true; cancelAnimationFrame(raf); ro.disconnect(); setArrow(null);

@@ -42,7 +42,7 @@ Lần đầu vào thì chọn 📷 Chụp 6 mặt hoặc 🎨 Tô từng ô. Ch�
 Khối đang tô và đang giải dở lưu trên máy (`rubik-own`), không đồng bộ. Chưa hỗ trợ khối có bộ màu khác (vd. trắng đối diện xanh dương).
 
 ### 📷 Chụp 6 mặt (`camera.js`, `scan.js`)
-- Đưa mặt khối vào khung 3×3, chụp từng mặt; bốn dải quanh khung là màu tâm của mặt kề. Chấm giữa ô là màu app đang thấy. Camera trước thì hình và hai dải trái phải soi gương.
+- Đưa mặt khối vào khung 3×3, chụp từng mặt; khối 3D mẫu tự xoay tới mặt cần chụp (mặt tham chiếu ở trên) để bé cầm theo; bốn dải quanh khung là màu tâm của mặt kề. Chấm giữa ô là màu app đang thấy. Camera trước thì hình và hai dải trái phải soi gương.
 - Nhắc trước khi nhận: khối chưa khít khung, 9 ô cùng một màu (tường, mặt bàn), mặt đã chụp rồi. Hai lời nhắc đầu bấm Chụp lần nữa thì vẫn nhận.
 - Nhận màu: sáu ô tâm làm mốc, chia đều mỗi màu 9 ô, nên không phụ thuộc màu đèn. Khối ghép ra không hợp lệ thì tự thử đổi hai ô khó phân biệt (đỏ, cam) rồi thử xoay mặt bị chụp nghiêng. Ô phải đoán lại có viền hồng.
 - Chụp sai thứ tự vẫn nhận ra nhờ màu tâm. Chụp lại một mặt: chọn mặt đó ở màn tô rồi bấm 📷 Chụp (ghép lại cả khối, mất các ô đã sửa tay).

@@ -116,6 +116,11 @@
 .rb-lens.is-shot .rb-aim { outline: 6px solid #22C55E; }
 .rb-snap { flex: 0 0 24cqh; min-height: 0; border-radius: 20px; background: #2563EB; border: 1px solid #1D4ED8; border-bottom-width: 5px; font-weight: 800; font-size: clamp(1.2rem, min(8cqw, 9cqh), 2.4rem); line-height: 1.1; }
 .rb .rb-snap { color: #fff; } .rb-snap:active { transform: translateY(2px); } .rb-snap:disabled { background: #94A3B8; border-color: #94A3B8; }
+/* Khối 3D mẫu: xoay tới mặt cần chụp */
+.rb-guide { position: relative; flex: none; align-self: stretch; width: min(46cqw, 44cqh); pointer-events: none; }
+.rb-guide canvas { position: absolute; inset: 0; } .rb-guide.is-mirror { transform: scaleX(-1); }
+.rb-cam .rb-tabs { flex-basis: 20cqh; } .rb-cam .rb-snap { flex-basis: 17cqh; } .rb-cam .rb-mini { width: min(10cqw, 12cqh); height: min(10cqw, 12cqh); }
+.rb-cam .rb-say p { font-size: clamp(.95rem, min(4.7cqw, 5cqh), 1.9rem); }
 @keyframes rb-flash { 0% { opacity: .85; } }
 @keyframes rb-pulse { 50% { box-shadow: 0 0 0 5px rgba(225, 29, 72, .22); } }
 @media (prefers-reduced-motion: reduce) { .rb .is-hot { animation-duration: 2.4s; } }
