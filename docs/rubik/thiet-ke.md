@@ -35,14 +35,14 @@ Xem mẫu → làm theo mũi tên (sai thì khối tự quay lại) → tự là
 ## 🎨 Khối của em (nhập màu khối thật)
 Lần đầu vào thì chọn 📷 Chụp 6 mặt hoặc 🎨 Tô từng ô. Chụp xong vẫn qua màn tô để so và sửa.
 
-1. Tô 6 mặt, thẳng trên khối 3D: khối tự xoay tới mặt đang tô đúng cách cầm khối thật, kéo để nhìn quanh. Nút ▦ đổi sang bảng phẳng từng mặt; ở đó bốn dải quanh ô là màu tâm của mặt kề, để cầm khối đúng chiều. Khối có tâm đỏ và cam đổi bên: chạm ô giữa của mặt đó.
+1. Tô 6 mặt, thẳng trên khối 3D: khối tự xoay tới mặt đang tô đúng cách cầm khối thật, kéo khối sang mặt nào thì chọn luôn mặt đó (ô mặt bên dưới đổi theo). Nút ▦ đổi sang bảng phẳng từng mặt; ở đó bốn dải quanh ô là màu tâm của mặt kề, để cầm khối đúng chiều. Khối có tâm đỏ và cam đổi bên: chạm ô giữa của mặt đó.
 2. Kiểm tra (`validate.js`): khối nhỏ không tồn tại hoặc trùng thì viền hồng đúng các khối nhỏ đó; màu hợp lệ mà không thể giải (góc bị vặn, lắp sai) thì báo riêng.
 3. Chỉ từng bước: bé xoay khối thật rồi bấm Đã xoay. Hình không bao giờ tự lùi, vì khối thật không lùi theo; xoay khác lời chỉ thì app chỉ tiếp từ trạng thái mới.
 
 Khối đang tô và đang giải dở lưu trên máy (`rubik-own`), không đồng bộ. Chưa hỗ trợ khối có bộ màu khác (vd. trắng đối diện xanh dương).
 
 ### 📷 Chụp 6 mặt (`camera.js`, `scan.js`)
-- Đưa mặt khối vào khung 3×3, chụp từng mặt; khối 3D mẫu tự xoay tới mặt cần chụp (mặt tham chiếu ở trên) để bé cầm theo; bốn dải quanh khung là màu tâm của mặt kề. Chấm giữa ô là màu app đang thấy. Camera trước thì hình và hai dải trái phải soi gương.
+- Đưa mặt khối vào khung 3×3, chụp từng mặt; khối 3D mẫu tự xoay tới mặt cần chụp (mặt tham chiếu ở trên) để bé cầm theo; bốn dải quanh khung là màu tâm của mặt kề. Chấm giữa ô là màu app đang thấy, kèm chữ cái R G B W O Y. Camera trước thì hình và hai dải trái phải soi gương.
 - Nhắc trước khi nhận: khối chưa khít khung, 9 ô cùng một màu (tường, mặt bàn), mặt đã chụp rồi. Hai lời nhắc đầu bấm Chụp lần nữa thì vẫn nhận.
 - Nhận màu: sáu ô tâm làm mốc, chia đều mỗi màu 9 ô, nên không phụ thuộc màu đèn. Khối ghép ra không hợp lệ thì tự thử đổi hai ô khó phân biệt (đỏ, cam) rồi thử xoay mặt bị chụp nghiêng. Ô phải đoán lại có viền hồng.
 - Chụp sai thứ tự vẫn nhận ra nhờ màu tâm. Chụp lại một mặt: chọn mặt đó ở màn tô rồi bấm 📷 Chụp (ghép lại cả khối, mất các ô đã sửa tay).

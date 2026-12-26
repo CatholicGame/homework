@@ -13,6 +13,8 @@ const CROP = 0.8;  // phần hình (theo cạnh ngắn) hiện trong khung; phó
 const AIM = 0.8;   // khung 3×3 so với phần đang hiện (khớp .rb-aim inset 10%)
 const PX = 60;     // mỗi ô khi đọc màu
 const PATCH = 24;  // chỉ đọc giữa ô, tránh viền đen và ô bên cạnh
+/** Chữ cái tên màu tiếng Anh, hiện cạnh chấm màu. */
+const LETTER = { U: 'Y', D: 'W', F: 'G', B: 'B', R: 'O', L: 'R' };
 const TOP = { F: 'U', R: 'U', B: 'U', L: 'U', U: 'B', D: 'F' };
 const ask = (f) => `Cầm khối giống hình: tâm ${COLORS[f].name} ở giữa, ${COLORS[TOP[f]].name} ở trên. Khít 9 ô thì bấm Chụp.`;
 
@@ -22,7 +24,7 @@ export function mountCamera(app, { bg, sound, shots, start, onBack, onPaint, onD
   app.innerHTML = `<div class="rb rb-play rb-own rb-cam"><div class="rb-bg">${bg}</div>
     <header class="rb-top"><button type="button" class="rb-round" data-act="back" aria-label="Quay lại">‹</button><h1>📷 Chụp 6 mặt</h1><button type="button" class="rb-swap" data-act="paint">🎨 Tô tay</button>${sound}</header>
     <div class="rb-main"><section class="rb-stage"><div class="rb-face">${[0, 1, 2, 3].map((k) => `<span class="rb-near rb-near-${k}"><em></em></span>`).join('')}
-        <div class="rb-lens"><video playsinline muted autoplay></video><div class="rb-aim">${'<i><b></b></i>'.repeat(9)}</div><p hidden></p></div></div></section>
+        <div class="rb-lens"><video playsinline muted autoplay></video><div class="rb-aim">${'<i><b></b><em></em></i>'.repeat(9)}</div><p hidden></p></div></div></section>
       <section class="rb-side"><div class="rb-say"><div class="rb-guide" aria-hidden="true"></div><p></p></div>
         <div class="rb-tabs">${ORDER.map((f) => `<button type="button" data-f="${f}" aria-label="Mặt tâm ${COLORS[f].name}"><span class="rb-mini">${'<i></i>'.repeat(9)}</span><b></b></button>`).join('')}</div>
         <button type="button" class="rb-snap" data-act="snap"></button>
@@ -130,7 +132,7 @@ export function mountCamera(app, { bg, sound, shots, start, onBack, onPaint, onD
   const timer = setInterval(() => {
     if (!video.isConnected) { dispose(); return; }
     const on = live() && !busy;
-    if (on) read().forEach((c, i) => { dots[mirror ? i + 2 - 2 * (i % 3) : i].style.background = COLORS[guess(c.rgb)].hex; });
+    if (on) read().forEach((c, i) => { const dot = dots[mirror ? i + 2 - 2 * (i % 3) : i], k = guess(c.rgb); dot.style.background = COLORS[k].hex; dot.nextSibling.textContent = LETTER[k]; });
     $('.rb-aim').classList.toggle('is-on', !!on);
   }, 200);
   // Điện thoại tắt camera khi rời ứng dụng: quay lại thì mở lại.

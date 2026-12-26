@@ -109,8 +109,9 @@
 .rb-lens video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.25); } /* 1 / CROP trong camera.js */
 .rb-lens.is-mirror video { transform: scale(-1.25, 1.25); }
 .rb-aim { position: absolute; inset: 10%; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); border-radius: 10px; box-shadow: 0 0 0 100vmax rgba(15, 23, 42, .38); outline: 3px solid #fff; }
-.rb-aim i { display: grid; place-items: center; border: 1px solid rgba(255, 255, 255, .85); }
-.rb-aim b { width: 26%; height: 26%; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(15, 23, 42, .5); visibility: hidden; } .rb-aim.is-on b { visibility: visible; }
+.rb-aim i { min-width: 0; min-height: 0; display: flex; align-items: center; justify-content: center; gap: 6%; font-style: normal; border: 1px solid rgba(255, 255, 255, .85); }
+.rb-aim b { flex: none; width: 26%; height: 26%; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(15, 23, 42, .5); visibility: hidden; } .rb-aim.is-on :is(b, em) { visibility: visible; }
+.rb-aim em { visibility: hidden; width: 1.35em; height: 1.35em; display: grid; place-items: center; border-radius: 28%; background: #fff; color: #0F172A; font-style: normal; font-weight: 800; font-size: min(5cqw, 5cqh); line-height: 1; box-shadow: 0 0 0 1px rgba(15, 23, 42, .5); }
 .rb-lens p { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; text-align: center; padding: 1rem; background: #1F2937; color: #fff; font-weight: 700; font-size: min(6cqw, 6cqh); } .rb-lens p[hidden] { display: none; }
 .rb-lens.is-shot::after { content: ''; position: absolute; inset: 0; background: #fff; opacity: 0; animation: rb-flash .45s ease-out; }
 .rb-lens.is-shot .rb-aim { outline: 6px solid #22C55E; }

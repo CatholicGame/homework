@@ -1,6 +1,7 @@
 /**
  * Khối Rubik 3D (Three.js): xoay từng mặt có hoạt hình, kéo ô để xoay mặt, kéo nền để nhìn quanh, mũi tên chỉ bước tiếp theo.
- * paint: true (own.js, tô màu khối thật): kéo ở đâu cũng là nhìn quanh, chạm báo onTap(khối nhỏ, số ô); setFace(mặt) đưa mặt đó ra trước.
+ * paint: true (own.js, tô màu khối thật): kéo ở đâu cũng là nhìn quanh, chạm báo onTap(khối nhỏ, số ô); setFace(mặt) đưa mặt đó ra trước;
+ *   kéo sang mặt khác thì báo onFace(mặt, đã thả tay chưa), thả tay thì khối dừng ở mặt đó.
  * Khung nhìn không tự đổi trạng thái: cha gọi turn(m, trạng thái mới). Kéo của bé báo ra onMove(m), chạm báo ra onTap(khối nhỏ).
  */
 import * as THREE from 'three';
@@ -29,7 +30,7 @@ function stickerShape(w, r) {
   return new THREE.ShapeGeometry(s, 6);
 }
 
-export function createCubeView(host, { state, onMove = () => {}, onTap = () => {}, paint: painting = false, guide = false }) {
+export function createCubeView(host, { state, onMove = () => {}, onTap = () => {}, onFace = () => {}, paint: painting = false, guide = false }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   host.appendChild(renderer.domElement);
@@ -141,7 +142,13 @@ export function createCubeView(host, { state, onMove = () => {}, onTap = () => {
 
   // ── chạm và kéo ──
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
-  let drag = null;
+  let drag = null, front = 'F';
+  /** Mặt đang quay về phía bé nhất; phải hơn hẳn mặt cũ mới đổi, để không nhảy qua lại ở giữa hai mặt. */
+  const facing = () => {
+    const toward = (f) => new THREE.Vector3(...NORMALS[f]).applyQuaternion(root.quaternion).dot(CAM);
+    const best = Object.keys(NORMALS).reduce((a, f) => (toward(f) > toward(a) ? f : a), front);
+    return toward(best) > toward(front) + 0.06 ? best : front;
+  };
   const el = renderer.domElement;
   const toScreen = (v) => { const p = root.localToWorld(v.clone()).project(camera), r = el.getBoundingClientRect(); return new THREE.Vector2(p.x * r.width / 2, -p.y * r.height / 2); };
   el.addEventListener('pointerdown', (e) => {
@@ -167,6 +174,7 @@ export function createCubeView(host, { state, onMove = () => {}, onTap = () => {
       const q = new THREE.Quaternion().setFromAxisAngle(AXES[1], d.x * 0.009).premultiply(new THREE.Quaternion().setFromAxisAngle(AXES[0], d.y * 0.009));
       root.quaternion.copy(q.multiply(drag.from));
       dirty = true;
+      if (painting) { const f = facing(); if (f !== front) { front = f; drag.turned = true; onFace(f, false); } }
       return;
     }
     if (d.length() < 16 || turning) return;
@@ -188,7 +196,7 @@ export function createCubeView(host, { state, onMove = () => {}, onTap = () => {
     const d = drag;
     drag = null;
     if (painting) {
-      if (d.moved) glide(rest(), 420);
+      if (d.moved) { home = faceTurn(front, guide ? GUIDE : FACING); glide(rest(), 420); if (d.turned) onFace(front, true); }
       else if (d.pc && e.type === 'pointerup') { const f = [['L', 'R'], ['D', 'U'], ['B', 'F']][d.normal][d.pt.getComponent(d.normal) > 0 ? 1 : 0]; if (d.pc.faces.includes(f)) onTap(d.pc, at(...d.pc.p, f)); }
     } else if (!d.pc) glide(rest(), 300);
     else if (!d.used && e.type === 'pointerup') onTap(d.pc);
@@ -242,7 +250,7 @@ export function createCubeView(host, { state, onMove = () => {}, onTap = () => {
     setDim(fn) { dim = fn; paint(); },
     /** Khối nhỏ có ô nghi sai: viền hồng. */
     setBad(set) { bad = set; paint(); },
-    setFace(f) { home = faceTurn(f, guide ? GUIDE : FACING); return glide(home, 520); },
+    setFace(f) { front = f; home = faceTurn(f, guide ? GUIDE : FACING); return glide(home, 520); },
     async setPeek(on) { peek = on; await glide(rest()); },
     dispose() {
       dead = true; cancelAnimationFrame(raf); ro.disconnect(); setArrow(null);

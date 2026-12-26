@@ -81,7 +81,7 @@ function mountPaint(app, { bg, sound, onBack, onSolve, onCamera, scan }) {
       </section></div></div>`;
   const $ = (q) => app.querySelector(q), A = (k) => $(`[data-act="${k}"]`);
   const tell = (t) => { $('.rb-say p').textContent = t; say(t); };
-  const view = createCubeView($('.rb-cube'), { state: paint.join(''), paint: true, onTap: (pc, i) => tap(i) });
+  const view = createCubeView($('.rb-cube'), { state: paint.join(''), paint: true, onTap: (pc, i) => tap(i), onFace: turnTo });
   let flat = false;
   try { flat = localStorage.getItem(FLAT_KEY) === '1'; } catch { /* storage unavailable */ }
   const showMode = () => { $('.rb-cube').style.visibility = flat ? 'hidden' : 'visible'; $('.rb-face').style.visibility = flat ? 'visible' : 'hidden'; A('flat').textContent = flat ? '🧊 Khối 3D' : '▦ Từng mặt'; };
@@ -138,7 +138,11 @@ function mountPaint(app, { bg, sound, onBack, onSolve, onCamera, scan }) {
     saveOwn({ paint: paint.join('') });
     refresh();
   }
-  function go(f) { face = f; view.setFace(f); drawFace(); tell(HOLD[f](nameOf(mid(f)))); }
+  const TOP = { U: 'B', D: 'F' }; // các mặt hông: vàng ở trên
+  const compare = (f) => `Mặt tâm ${nameOf(mid(f))}, ${nameOf(mid(TOP[f] || 'U'))} ở trên. Em so với khối thật, ô nào khác thì chọn màu rồi chạm ô đó.`;
+  function go(f) { face = f; view.setFace(f); drawFace(); tell(ORDER.every(full) ? compare(f) : HOLD[f](nameOf(mid(f)))); }
+  /** Bé kéo khối 3D sang mặt khác: ô mặt bên dưới đổi theo ngay, thả tay mới đọc lời dặn. */
+  function turnTo(f, dropped) { if (f !== face) { face = f; drawFace(); } if (dropped) tell(compare(f)); }
   function mark(list) { // viền hồng các ô nghi sai, quay tới mặt có ô đó
     bad = new Set((list || []).filter((i) => !isCenter.has(i)));
     if (bad.size && !cells[face].some((i) => bad.has(i))) face = ORDER.find((f) => cells[f].some((i) => bad.has(i)));
