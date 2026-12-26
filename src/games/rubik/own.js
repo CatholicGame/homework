@@ -1,12 +1,14 @@
 /**
- * 🎨 Khối của em: bé tô màu 6 mặt của khối thật, kiểm rồi trả trạng thái để app chỉ từng bước.
+ * 🎨 Khối của em: bé chụp (camera.js) hoặc tô màu 6 mặt của khối thật, kiểm rồi trả trạng thái để app chỉ từng bước.
  * Tô thẳng trên khối 3D (tự xoay tới mặt đang tô, đúng cách cầm khối thật) hoặc trên bảng phẳng từng mặt.
  * Bảng phẳng: bốn dải màu quanh ô = tâm của mặt kề, cho biết phải cầm khối thế nào. Đang làm dở lưu trên máy này ('rubik-own', không đồng bộ).
  */
-import { FACES, NORMALS, COLORS, STICKERS, at, isSolved } from './cube.js';
+import { FACES, COLORS, STICKERS, isSolved } from './cube.js';
+import { VIEW, ORDER, CELLS as cells, CENTER, resolve } from './scan.js';
+import { mountCamera, canUseCamera } from './camera.js';
 import { validate } from './validate.js';
 import { createCubeView } from './view3d.js';
-import { buddy } from './art.js';
+import { buddy, pickArt } from './art.js';
 import { scopedKey } from '../../engine/auth.js';
 import { say, sfx } from '../preschool/fx.js';
 
@@ -20,17 +22,9 @@ export function loadOwn() {
 }
 export function saveOwn(patch) { try { localStorage.setItem(scopedKey(KEY), JSON.stringify({ ...loadOwn(), ...patch })); } catch { /* storage unavailable */ } }
 
-const CENTER = Object.fromEntries(FACES.map((f) => [f, at(...NORMALS[f], f)]));
 const isCenter = new Set(Object.values(CENTER));
 const blank = () => STICKERS.map((s, i) => (isCenter.has(i) ? s.f : '.')).join('');
 
-// Mặt nhìn thẳng: ô (hàng r, cột c) nằm ở đâu, và bốn mặt kề [trên, phải, dưới, trái].
-const VIEW = {
-  F: [(r, c) => [c - 1, 1 - r, 1], 'URDL'], R: [(r, c) => [1, 1 - r, 1 - c], 'UBDF'], B: [(r, c) => [1 - c, 1 - r, -1], 'ULDR'],
-  L: [(r, c) => [-1, 1 - r, c - 1], 'UFDB'], U: [(r, c) => [c - 1, 1, r - 1], 'BRFL'], D: [(r, c) => [c - 1, -1, 1 - r], 'FRBL'],
-};
-const ORDER = ['F', 'R', 'B', 'L', 'U', 'D'];
-const cells = Object.fromEntries(ORDER.map((f) => [f, [0, 1, 2].flatMap((r) => [0, 1, 2].map((c) => at(...VIEW[f][0](r, c), f)))]));
 const nameOf = (c) => COLORS[c].name;
 const HOLD = {
   F: () => 'Cầm khối thật: tâm vàng ở trên, tâm xanh lá trước mặt. Chọn màu rồi chạm ô để tô cho giống.',
@@ -43,8 +37,39 @@ const HOLD = {
 
 const FLAT_KEY = 'rubik-own-flat';
 
-/** onSolve(trạng thái): khối hợp lệ, bắt đầu chỉ. Trả về hàm dọn. */
-export function mountOwn(app, { bg, sound, onBack, onSolve }) {
+let shots = {}; // màu đã chụp, giữ tới khi bắt đầu giải để chụp lại được một mặt
+
+/** Chọn cách nhập → chụp hoặc tô → onSolve(trạng thái) khi khối hợp lệ. wire: gắn nút tiếng sau mỗi lần dựng màn. Trả về hàm dọn. */
+export function mountOwn(app, { bg, sound, wire, onBack, onSolve }) {
+  let stop = null;
+  const show = (mount) => { stop?.(); stop = null; stop = mount(); wire(); };
+  const solveIt = (s) => { shots = {}; onSolve(s); };
+  const paintIt = (scan) => show(() => mountPaint(app, { bg, sound, onBack, onSolve: solveIt, onCamera: canUseCamera() ? shoot : null, scan }));
+  const shoot = (face) => show(() => mountCamera(app, {
+    bg, sound, shots, onBack, onPaint: () => paintIt(), start: Object.keys(shots).length === 6 ? face : null,
+    onDone() { const r = resolve(shots); saveOwn({ paint: r.state }); paintIt(r); },
+  }));
+  if (loadOwn().paint !== blank()) paintIt();
+  else show(() => mountPick(app, { bg, sound, onBack, onCamera: () => shoot(), onPaint: () => paintIt() }));
+  return () => stop?.();
+}
+
+function mountPick(app, { bg, sound, onBack, onCamera, onPaint }) {
+  const cam = canUseCamera();
+  app.innerHTML = `<div class="rb rb-play rb-own"><div class="rb-bg">${bg}</div>
+    <header class="rb-top"><button type="button" class="rb-round" data-act="back" aria-label="Về lộ trình">‹</button><h1>🎨 Khối của em</h1>${sound}</header>
+    <div class="rb-pick"><button type="button" data-pick="camera"${cam ? '' : ' disabled'}>${pickArt('camera')}<b>📷 Chụp 6 mặt</b><small>${cam ? 'App nhìn màu giúp em. Ảnh chỉ đọc trên máy này, không gửi đi đâu.' : 'Trình duyệt này chưa cho dùng camera.'}</small></button>
+      <button type="button" data-pick="paint">${pickArt('paint')}<b>🎨 Tô từng ô</b><small>Em nhìn khối thật rồi tô cho giống.</small></button></div></div>`;
+  const on = (q, fn) => { app.querySelector(q).onclick = fn; };
+  on('[data-act="back"]', onBack);
+  on('[data-pick="camera"]', () => { sfx.tap(); onCamera(); });
+  on('[data-pick="paint"]', () => { sfx.tap(); onPaint(); });
+  say('Em muốn chụp hay tô khối của em?');
+  return () => {};
+}
+
+/** scan: kết quả ghép từ ảnh chụp (scan.js resolve), để bé so lại với khối thật. */
+function mountPaint(app, { bg, sound, onBack, onSolve, onCamera, scan }) {
   let paint = [...loadOwn().paint], face = ORDER.find((f) => cells[f].some((i) => paint[i] === '.')) || 'F', color = 'U', bad = new Set();
   app.innerHTML = `<div class="rb rb-play rb-own"><div class="rb-bg">${bg}</div>
     <header class="rb-top"><button type="button" class="rb-round" data-act="back" aria-label="Về lộ trình">‹</button><h1>🎨 Khối của em</h1><button type="button" class="rb-swap" data-act="flat"></button>${sound}</header>
@@ -52,7 +77,7 @@ export function mountOwn(app, { bg, sound, onBack, onSolve }) {
       <section class="rb-side"><div class="rb-say">${buddy()}<p></p></div>
         <div class="rb-colors">${FACES.map((c) => `<button type="button" data-c="${c}" aria-label="Màu ${nameOf(c)}" style="--c:${COLORS[c].hex}"><i></i><b></b></button>`).join('')}</div>
         <div class="rb-tabs">${ORDER.map((f) => `<button type="button" data-f="${f}"><span class="rb-mini">${cells[f].map((i) => `<i data-i="${i}"></i>`).join('')}</span><b></b></button>`).join('')}</div>
-        <div class="rb-acts"><button type="button" data-act="prev">‹ Trước</button><button type="button" data-act="wipe">🧹 Xóa mặt này</button><button type="button" data-act="next"></button></div>
+        <div class="rb-acts"><button type="button" data-act="prev">‹ Trước</button>${onCamera ? '<button type="button" data-act="camera">📷 Chụp</button>' : ''}<button type="button" data-act="wipe">🧹 Xóa mặt</button><button type="button" data-act="next"></button></div>
       </section></div></div>`;
   const $ = (q) => app.querySelector(q), A = (k) => $(`[data-act="${k}"]`);
   const tell = (t) => { $('.rb-say p').textContent = t; say(t); };
@@ -114,27 +139,39 @@ export function mountOwn(app, { bg, sound, onBack, onSolve }) {
     refresh();
   }
   function go(f) { face = f; view.setFace(f); drawFace(); tell(HOLD[f](nameOf(mid(f)))); }
+  function mark(list) { // viền hồng các ô nghi sai, quay tới mặt có ô đó
+    bad = new Set((list || []).filter((i) => !isCenter.has(i)));
+    if (bad.size && !cells[face].some((i) => bad.has(i))) face = ORDER.find((f) => cells[f].some((i) => bad.has(i)));
+    view.setFace(face); drawFace();
+  }
   function check() {
     const s = paint.join(''), r = validate(s);
-    bad = new Set((r.cells || []).filter((i) => !isCenter.has(i)));
     if (r.ok) {
+      bad = new Set();
       if (isSolved(s)) { sfx.ding(); refresh(); tell('Khối này đã đủ màu rồi! Em xoay cho rối, tô lại rồi mình cùng giải.'); return; }
       sfx.ding(); saveOwn({ cur: s }); onSolve(s);
       return;
     }
-    sfx.boing();
-    if (bad.size && !cells[face].some((i) => bad.has(i))) face = ORDER.find((f) => cells[f].some((i) => bad.has(i)));
-    view.setFace(face); drawFace(); tell(r.msg);
+    sfx.boing(); mark(r.cells); tell(r.msg);
   }
   app.querySelectorAll('[data-c]').forEach((b) => { b.onclick = () => { color = b.dataset.c; sfx.tap(); refresh(); }; });
   app.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => { sfx.tap(); go(b.dataset.f); }; });
   A('back').onclick = onBack;
+  if (onCamera) A('camera').onclick = () => { sfx.tap(); onCamera(face); };
   A('flat').onclick = () => { sfx.tap(); flat = !flat; try { localStorage.setItem(FLAT_KEY, flat ? '1' : '0'); } catch { /* storage unavailable */ } showMode(); };
   A('prev').onclick = () => { sfx.tap(); go(ORDER[ORDER.indexOf(face) - 1]); };
   A('wipe').onclick = () => { sfx.swish(); cells[face].forEach((i) => { if (!isCenter.has(i)) paint[i] = '.'; bad.delete(i); }); saveOwn({ paint: paint.join('') }); refresh(); };
   A('next').onclick = () => { sfx.tap(); if (ORDER.every(full)) check(); else go(ORDER.find((f, k) => k > ORDER.indexOf(face) && !full(f)) || ORDER.find((f) => !full(f))); };
   if (import.meta.env.DEV) window.__rubikOwn = { view, cells, order: ORDER, paint: () => paint.join('') };
   showMode();
-  go(face);
+  if (!scan) go(face);
+  else if (scan.ok) {
+    mark(scan.doubt);
+    tell(bad.size ? `App nhận đủ 6 mặt, còn ${bad.size} ô viền hồng nhìn chưa rõ. Em so với khối thật rồi bấm Kiểm tra.` : 'App nhận đủ 6 mặt rồi. Em so với khối thật, giống thì bấm Kiểm tra.');
+  } else {
+    const r = validate(scan.state);
+    mark(r.cells);
+    tell(bad.size ? 'Có ô app nhìn chưa đúng. Em tô lại các ô viền hồng, hoặc chọn mặt đó rồi bấm Chụp.' : 'App chưa ghép được khối. Em so từng mặt với khối thật, mặt nào khác thì bấm Chụp để chụp lại.');
+  }
   return () => view.dispose();
 }

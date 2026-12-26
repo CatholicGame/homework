@@ -99,6 +99,24 @@
 .rb-tabs b { height: 1.1rem; line-height: 1.1rem; color: #16A34A; } .rb-tabs .is-bad b { color: #E11D48; }
 .rb-mini { width: min(11cqw, 15cqh); height: min(11cqw, 15cqh); display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); gap: 1px; padding: 2px; background: #1F2937; border-radius: 5px; }
 .rb-mini i { border-radius: 2px; } .rb-mini .is-empty { background: #CBD5E1; }
+/* 📷 Chụp 6 mặt */
+.rb-pick { flex: 1 1 0; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.rb-pick button { min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .4rem; padding: 1rem; background: #fff; border: 1px solid #CBD5E1; border-bottom-width: 5px; border-radius: 24px; text-align: center; }
+.rb-pick button:first-child { background: #EFF6FF; border-color: #93C5FD; } .rb-pick button:active { transform: translateY(2px); }
+.rb-pick button:disabled { background: #F1F5F9; border-color: #CBD5E1; cursor: default; } .rb-pick button:disabled svg { opacity: .45; }
+.rb-pick svg { flex: 1 1 0; min-height: 0; width: 100%; } .rb-pick b { font-size: clamp(1.2rem, 4.6vmin, 2.3rem); line-height: 1.2; } .rb-pick small { font-size: clamp(.9rem, 2.6vmin, 1.25rem); line-height: 1.3; color: #475569; }
+.rb-lens { position: absolute; inset: 9%; overflow: hidden; border-radius: 22px; background: #1F2937; cursor: pointer; }
+.rb-lens video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scale(1.25); } /* 1 / CROP trong camera.js */
+.rb-lens.is-mirror video { transform: scale(-1.25, 1.25); }
+.rb-aim { position: absolute; inset: 10%; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); border-radius: 10px; box-shadow: 0 0 0 100vmax rgba(15, 23, 42, .38); outline: 3px solid #fff; }
+.rb-aim i { display: grid; place-items: center; border: 1px solid rgba(255, 255, 255, .85); }
+.rb-aim b { width: 26%; height: 26%; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(15, 23, 42, .5); visibility: hidden; } .rb-aim.is-on b { visibility: visible; }
+.rb-lens p { position: absolute; inset: 0; margin: 0; display: grid; place-items: center; text-align: center; padding: 1rem; background: #1F2937; color: #fff; font-weight: 700; font-size: min(6cqw, 6cqh); } .rb-lens p[hidden] { display: none; }
+.rb-lens.is-shot::after { content: ''; position: absolute; inset: 0; background: #fff; opacity: 0; animation: rb-flash .45s ease-out; }
+.rb-lens.is-shot .rb-aim { outline: 6px solid #22C55E; }
+.rb-snap { flex: 0 0 24cqh; min-height: 0; border-radius: 20px; background: #2563EB; border: 1px solid #1D4ED8; border-bottom-width: 5px; font-weight: 800; font-size: clamp(1.2rem, min(8cqw, 9cqh), 2.4rem); line-height: 1.1; }
+.rb .rb-snap { color: #fff; } .rb-snap:active { transform: translateY(2px); } .rb-snap:disabled { background: #94A3B8; border-color: #94A3B8; }
+@keyframes rb-flash { 0% { opacity: .85; } }
 @keyframes rb-pulse { 50% { box-shadow: 0 0 0 5px rgba(225, 29, 72, .22); } }
 @media (prefers-reduced-motion: reduce) { .rb .is-hot { animation-duration: 2.4s; } }
 
@@ -119,6 +137,7 @@
   .rb-lesson { gap: .5rem; padding: .3rem .6rem; }
   .rb-main { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1.05fr); }
   .rb-acts { padding-right: 0; margin-bottom: 0; }
+  .rb-pick { grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); }
   .rb-play { padding-bottom: 3.4rem; }
 }
 @media (max-width: 520px) { .rb-own h1 { font-size: .95rem; padding: .3rem .55rem; white-space: nowrap; } .rb-swap { font-size: .88rem; padding: .35rem .6rem; } .rb-bottom .rb-full { padding: .5rem .6rem; gap: .4rem; } .rb-bottom small, .rb-bottom .rb-mark { display: none; } .rb-lesson small { display: none; } .rb-lt b { font-size: 1rem; line-height: 1.15; } .rb-ic { font-size: 1.5rem; } .rb-say p { font-size: .95rem; line-height: 1.27; } .rb-top { gap: .45rem; } .rb-top h1 { font-size: 1.05rem; padding: .25rem .7rem; } .rb-count { padding: .25rem .6rem; } }

@@ -2,7 +2,7 @@
  * 🧊 Tập xoay Rubik 3×3: lộ trình 11 bài từ làm quen tới giải cả khối, học trên khối 3D (docs/rubik/thiet-ke.md).
  *   rubik/cube.js     mô hình khối, phép xoay      rubik/solver.js  bộ giải từng việc nhỏ (gợi ý 💡)
  *   rubik/view3d.js   khối 3D, kéo để xoay         rubik/lessons.js nội dung bài      rubik/store.js tiến độ
- *   rubik/own.js      🎨 Khối của em: tô màu khối thật   rubik/validate.js kiểm khối tô có giải được không
+ *   rubik/own.js      🎨 Khối của em: tô màu khối thật, camera.js + scan.js chụp 6 mặt   rubik/validate.js kiểm khối tô có giải được không
  * Kiểm dữ liệu: node scripts/check-rubik.mjs. Trang thử: scripts/rubik-dev.html
  */
 import '../styles/preschool.css'; // pháo giấy (fx.js rain)
@@ -80,7 +80,7 @@ export function render(app, onBack) {
       <div class="rb-parts">${PARTS.map((p, i) => `<section class="rb-part"><h2>${i + 1}. ${p}</h2>${LESSONS.filter((l) => l.part === i).map((l) => `
         <button type="button" class="rb-lesson${d.done[l.id] ? ' is-done' : ''}${l === next ? ' is-next' : ''}" data-id="${l.id}"><span class="rb-ic">${l.icon}</span><span class="rb-lt"><b>${l.title}</b><small>${l.sub}</small></span><span class="rb-mark">${d.done[l.id] ? '✓' : l === next ? '▶' : ''}</span></button>`).join('')}</section>`).join('')}</div>
       <div class="rb-bottom"><button type="button" class="rb-full" data-id="full"><span class="rb-ic">🏆</span><span class="rb-lt"><b>Giải cả khối</b><small>${n ? `Đã giải ${n} lần${best != null ? `, nhanh nhất ${mmss(best)}` : ''}` : 'Khối trộn ngẫu nhiên, có gợi ý từng bước'}</small></span><span class="rb-mark">▶</span></button>
-        <button type="button" class="rb-full rb-mine" data-own><span class="rb-ic">🎨</span><span class="rb-lt"><b>Khối của em</b><small>Tô màu khối thật, app chỉ từng bước để giải</small></span><span class="rb-mark">▶</span></button></div></div>`;
+        <button type="button" class="rb-full rb-mine" data-own><span class="rb-ic">🎨</span><span class="rb-lt"><b>Khối của em</b><small>Chụp khối thật, app chỉ từng bước để giải</small></span><span class="rb-mark">▶</span></button></div></div>`;
     app.querySelector('[data-own]').onclick = () => { sfx.tap(); showOwn(); };
     app.querySelector('[data-act="back"]').onclick = () => { clear(); onBack(); };
     app.querySelectorAll('[data-id]').forEach((b) => { b.onclick = () => { sfx.tap(); openLesson(b.dataset.id === 'full' ? FULL : LESSONS.find((l) => l.id === b.dataset.id)); }; });
@@ -97,8 +97,7 @@ export function render(app, onBack) {
   }
   function showPaint() {
     clear();
-    cleanup = mountOwn(app, { bg: roomBackdrop(), sound: sound(), onBack: showMap, onSolve: (s) => openLesson(own(s)) });
-    wireSound();
+    cleanup = mountOwn(app, { bg: roomBackdrop(), sound: sound(), wire: wireSound, onBack: showMap, onSolve: (s) => openLesson(own(s)) });
   }
 
   // ── Một bài ──

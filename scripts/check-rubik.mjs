@@ -59,6 +59,29 @@ for (const L of LESSONS) L.steps.forEach((s, i) => {
   }
   ok(validate(put(C.SOLVED, [0], ['.'])).kind === 'thieu', 'ô trống');
 }
+{ // 📷 Chụp khối (scan.js): ảnh giả có đèn vàng / lạnh, mỗi mặt sáng khác nhau, nhiễu, tâm trắng có chữ, mặt chụp nghiêng, sai thứ tự
+  const { resolve, ORDER, CELLS, sameShot } = await import('../src/games/rubik/scan.js');
+  let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const REAL = { U: [225, 205, 40], D: [225, 225, 222], F: [25, 150, 75], B: [20, 75, 175], R: [240, 115, 35], L: [185, 30, 40] };
+  const LIGHT = [[1, 1, 1], [1.08, 0.95, 0.72], [0.88, 0.97, 1.1]];
+  const shoot = (s, light, noise) => Object.fromEntries(ORDER.map((f) => { const k = 0.65 + rnd() * 0.4; return [f, CELLS[f].map((i) => REAL[s[i]].map((v, c) => Math.max(0, Math.min(255, v * light[c] * k * (0.94 + rnd() * 0.12) + (rnd() - 0.5) * noise))))]; }));
+  const turn = (a) => a.map((_, i) => a[(2 - (i % 3)) * 3 + Math.floor(i / 3)]);
+  const rate = {}, count = (name, good) => { const r = rate[name] ||= [0, 0]; r[0] += good; r[1]++; };
+  let worst = 0;
+  for (let i = 0; i < 150; i++) for (const [name, light] of [['đèn trắng', LIGHT[0]], ['đèn vàng', LIGHT[1]], ['ánh sáng lạnh', LIGHT[2]]]) {
+    let s = C.apply(C.SOLVED, C.scramble(25)); if (i % 3 === 0) s = [...s].map((c) => ({ R: 'L', L: 'R' }[c] || c)).join('');
+    const run = (label, shots) => { const t = performance.now(), r = resolve(shots); worst = Math.max(worst, performance.now() - t); count(label, r.state === s && r.ok); };
+    const base = shoot(s, light, 16);
+    run(name, base);
+    run('một mặt nghiêng', { ...base, U: turn(base.U) });
+    run('hai mặt nghiêng', { ...base, R: turn(turn(base.R)), D: turn(base.D) });
+    run('chụp sai thứ tự', { ...base, F: base.B, B: base.F });
+    run('tâm trắng có chữ', { ...base, D: base.D.map((v, k) => (k === 4 ? [90, 90, 120] : v)) });
+  }
+  { const s = C.apply(C.SOLVED, C.scramble(25)), a = shoot(s, LIGHT[0], 8); ok(ORDER.every((f, i) => ORDER.every((g, j) => (i === j) === sameShot(a[f], a[g]))), 'nhận nhầm hai lần chụp cùng mặt'); }
+  for (const [name, [g, n]] of Object.entries(rate)) { console.log(`📷 ${name}: ${g}/${n}`); ok(g / n >= 0.97, `chụp, ${name}: chỉ đúng ${g}/${n}`); }
+  console.log(`📷 lâu nhất ${worst.toFixed(0)} ms`);
+}
 ok(stageOf(C.SOLVED) === 8 && nextStep(C.SOLVED) === null, 'khối xong');
 console.log(`${N} khối, trung bình ${(total / N).toFixed(0)} bước, nhiều nhất ${max}, một cánh hoa ≤ ${maxDaisy}; mỗi chặng ${per.map((x) => (x / N).toFixed(1)).join(' ')}`);
 for (const [m, n] of Object.entries(seen)) console.log(`✗ ${m} (${n})`);

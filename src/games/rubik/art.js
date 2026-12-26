@@ -41,3 +41,14 @@ export function moveIcon(m) {
   }
   return `<svg viewBox="0 0 64 64" aria-hidden="true">${b === 'B' ? '<rect x="3" y="3" width="58" height="58" rx="8" fill="#CBD5E1"/>' : ''}${cells}${a}</svg>`;
 }
+
+/** Hình hai cách nhập khối thật: điện thoại đang ngắm mặt khối, hoặc cọ đang tô mặt khối. */
+export function pickArt(kind) {
+  const C = ['#FACC15', '#22A447', '#DC2626', '#2563EB', '#22A447', '#F97316', '#FFFFFF', '#FACC15', '#2563EB'];
+  const face = (x, y, s, n) => `<rect x="${x}" y="${y}" width="${s * 3 + 8}" height="${s * 3 + 8}" rx="${s * 0.22}" fill="#1F2937"/>${C.map((c, i) => `<rect x="${x + 6 + (i % 3) * s}" y="${y + 6 + Math.floor(i / 3) * s}" width="${s - 4}" height="${s - 4}" rx="${s * 0.16}" fill="${i < n ? c : '#CBD5E1'}"/>`).join('')}`;
+  return kind === 'camera'
+    ? `<svg viewBox="0 0 240 200" aria-hidden="true"><rect x="48" y="4" width="144" height="192" rx="18" fill="#334155"/><rect x="56" y="18" width="128" height="164" rx="8" fill="#BAE6FD"/><path d="M56 150 H184 V174 Q184 182 176 182 H64 Q56 182 56 174Z" fill="#EBC08F"/>${face(76, 48, 27, 9)}
+        <path d="M66 58 V38 H86 M154 38 H174 V58 M174 126 V146 H154 M86 146 H66 V126" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="120" cy="166" r="10" fill="#fff" stroke="${LINE}" stroke-width="2"/></svg>`
+    : `<svg viewBox="0 0 240 200" aria-hidden="true">${face(34, 20, 51, 5)}
+        <g transform="translate(150 118) rotate(38)"><rect x="-8" y="-104" width="16" height="74" rx="8" fill="#D6A56B" stroke="${LINE}" stroke-width="2"/><rect x="-11" y="-36" width="22" height="16" rx="3" fill="#CBD5E1" stroke="${LINE}" stroke-width="2"/><path d="M-11 -20 H11 Q14 -2 0 12 Q-14 -2 -11 -20Z" fill="#F97316" stroke="${LINE}" stroke-width="2"/></g></svg>`;
+}
