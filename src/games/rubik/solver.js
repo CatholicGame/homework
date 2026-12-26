@@ -163,6 +163,8 @@ export function nextStep(s) {
   const stage = stageOf(s);
   return stage === 8 ? null : { stage, ...STEP[stage](s) };
 }
+/** Số bước còn lại tới khi giải xong (U2 tính một bước). */
+export const stepsLeft = (s) => solve(s).steps.reduce((n, st) => n + st.moves.length, 0);
 export function solve(s, until = 8) {
   const steps = [];
   for (let i = 0; i < 60 && stageOf(s) < until; i++) { const st = nextStep(s); s = apply(s, st.moves); steps.push(st); }

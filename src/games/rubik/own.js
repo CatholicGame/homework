@@ -16,7 +16,7 @@ import { pullIfStale } from '../../engine/cloudSync.js';
 import { say, sfx } from '../preschool/fx.js';
 
 const KEY = 'rubik-own';
-/** { paint: 54 kí tự đang tô, cur: khối đang giải dở hoặc null, list: khối đã lưu [{ t: lúc lưu, s: 54 kí tự, c: màu [r, g, b] camera đọc ở từng ô }] mới nhất trước, id: t của khối đang mở } */
+/** { paint: 54 kí tự đang tô, cur: khối đang giải dở hoặc null, n: số bước đã xoay của khối đó, list: khối đã lưu [{ t: lúc lưu, s: 54 kí tự, c: màu [r, g, b] camera đọc ở từng ô }] mới nhất trước, id: t của khối đang mở } */
 export function loadOwn() {
   let d = null;
   try { d = JSON.parse(localStorage.getItem(scopedKey(KEY))); } catch { /* hỏng thì làm lại */ }
@@ -27,7 +27,7 @@ export function loadOwn() {
     try { localStorage.setItem(scopedKey(KEY), JSON.stringify(d)); } catch { /* storage unavailable */ }
   }
   const list = loadCubes();
-  return { paint: good(d?.paint, '.') ? d.paint : blank(), cur: good(d?.cur) ? d.cur : null, list, id: d?.id || null };
+  return { paint: good(d?.paint, '.') ? d.paint : blank(), cur: good(d?.cur) ? d.cur : null, n: d?.n || 0, list, id: d?.id || null };
 }
 export function saveOwn(patch) { const { list, ...mine } = loadOwn(); try { localStorage.setItem(scopedKey(KEY), JSON.stringify({ ...mine, ...patch })); } catch { /* storage unavailable */ } }
 
@@ -56,12 +56,12 @@ function drop(times) {
   dropCubes(times);
   if (open) saveOwn({ paint: blank(), id: null });
 }
-/** Nút xóa: bấm lần hai trong 3 giây mới xóa. */
-function sure(b, done) {
-  const label = b.textContent;
+/** Nút xóa, bỏ cuộc: bấm lần hai trong 3 giây mới làm. */
+export function sure(b, done, ask = 'Xóa?') {
   b.onclick = () => {
     if (b.classList.contains('is-sure')) { sfx.swish(); done(); return; }
-    sfx.tap(); b.classList.add('is-sure'); b.textContent = 'Xóa?';
+    const label = b.textContent;
+    sfx.tap(); b.classList.add('is-sure'); b.textContent = ask;
     setTimeout(() => { b.classList.remove('is-sure'); b.textContent = label; }, 3000);
   };
 }
@@ -96,7 +96,7 @@ const FLAT_KEY = 'rubik-own-flat';
 let shots = {}; // màu đã chụp, giữ tới khi bắt đầu giải để chụp lại được một mặt
 
 /** Chọn cách nhập → chụp hoặc tô → onSolve(trạng thái) khi khối hợp lệ. wire: gắn nút tiếng sau mỗi lần dựng màn. Trả về hàm dọn. */
-export function mountOwn(app, { bg, sound, wire, edit, onBack, onSolve }) {
+export function mountOwn(app, { bg, sound, wire, edit, onBack, onSolve, onResume }) {
   let stop = null;
   const show = (mount) => { stop?.(); stop = null; stop = mount(); wire(); };
   const solveIt = (s) => { shots = {}; onSolve(s); };
@@ -113,7 +113,7 @@ export function mountOwn(app, { bg, sound, wire, edit, onBack, onSolve }) {
     }
     const seen = JSON.stringify(loadCubes());
     show(() => mountPick(app, {
-      bg, sound, onBack, quiet, onPulled() { if (JSON.stringify(loadCubes()) !== seen) pick(true); },
+      bg, sound, onBack, onResume, again: () => pick(true), quiet, onPulled() { if (JSON.stringify(loadCubes()) !== seen) pick(true); },
       onCamera() { shots = {}; saveOwn({ id: null }); shoot(); },
       onPaint() { if (isFull(loadOwn().paint)) saveOwn({ paint: blank(), id: null }); paintIt(); }, // khối đủ màu đã nằm trong danh sách lưu
       onOpen(x) { shots = {}; saveOwn({ paint: x.s, id: x.t }); paintIt(); },
@@ -123,24 +123,28 @@ export function mountOwn(app, { bg, sound, wire, edit, onBack, onSolve }) {
   return () => stop?.();
 }
 
-function mountPick(app, { bg, sound, quiet, onPulled, onBack, onCamera, onPaint, onOpen }) {
-  const cam = canUseCamera(), { paint, list } = loadOwn(), half = paint !== blank() && !isFull(paint);
+function mountPick(app, { bg, sound, quiet, onPulled, again, onResume, onBack, onCamera, onPaint, onOpen }) {
+  const cam = canUseCamera(), { paint, list, cur, n } = loadOwn(), half = paint !== blank() && !isFull(paint);
   app.innerHTML = `<div class="rb rb-play rb-own"><div class="rb-bg">${bg}</div>
     <header class="rb-top"><button type="button" class="rb-round" data-act="back" aria-label="Về lộ trình">‹</button><h1>🎨 Khối của em</h1>${sound}</header>
     <div class="rb-pick"><button type="button" data-pick="camera"${cam ? '' : ' disabled'}>${pickArt('camera')}<b>📷 Chụp 6 mặt</b><small>${cam ? 'App nhìn màu giúp em. Ảnh chỉ đọc trên máy này, không gửi đi đâu.' : 'Trình duyệt này chưa cho dùng camera.'}</small></button>
       <button type="button" data-pick="paint">${pickArt('paint')}<b>🎨 Tô từng ô</b><small>${half ? 'Em đang tô dở, vào tô tiếp.' : 'Em nhìn khối thật rồi tô cho giống.'}</small></button></div>
-    ${list.length ? `<section class="rb-saved"><header><h2>💾 Khối đã lưu</h2><button type="button" class="rb-del rb-del-all">🗑 Xóa hết</button></header><div>${list.map((x) => `<span data-t="${x.t}"><button type="button" class="rb-open" aria-label="Mở khối lưu lúc ${when(x.t)}">${isoCube(x.s)}<small>${when(x.t)}</small></button><button type="button" class="rb-del" aria-label="Xóa khối này">✕</button></span>`).join('')}</div></section>` : ''}</div>`;
+    ${list.length || cur ? `<section class="rb-saved"><header><h2>💾 Khối đã lưu</h2>${list.length ? '<button type="button" class="rb-del rb-del-all">🗑 Xóa hết</button>' : ''}</header><div>${cur ? `<span class="rb-going"><button type="button" class="rb-open">${isoCube(cur)}<small>▶ Giải tiếp, bước ${n + 1}</small></button><button type="button" class="rb-del" aria-label="Bỏ cuộc khối đang giải">✕</button></span>` : ''}${list.map((x) => `<span data-t="${x.t}"><button type="button" class="rb-open" aria-label="Mở khối lưu lúc ${when(x.t)}">${isoCube(x.s)}<small>${when(x.t)}</small></button><button type="button" class="rb-del" aria-label="Xóa khối này">✕</button></span>`).join('')}</div></section>` : ''}</div>`;
   const on = (q, fn) => { app.querySelector(q).onclick = fn; };
   on('[data-act="back"]', onBack);
   on('[data-pick="camera"]', () => { sfx.tap(); onCamera(); });
   on('[data-pick="paint"]', () => { sfx.tap(); onPaint(); });
+  if (cur) {
+    on('.rb-going .rb-open', () => { sfx.tap(); onResume(cur); });
+    sure(app.querySelector('.rb-going .rb-del'), () => { saveOwn({ cur: null, n: 0 }); again(); }, 'Bỏ?');
+  }
   app.querySelectorAll('.rb-saved [data-t]').forEach((e) => {
     const x = list.find((y) => String(y.t) === e.dataset.t), del = e.querySelector('.rb-del');
     e.querySelector('.rb-open').onclick = () => { sfx.tap(); onOpen(x); };
-    sure(del, () => { drop([x.t]); if (app.querySelectorAll('.rb-saved [data-t]').length > 1) e.remove(); else app.querySelector('.rb-saved').remove(); });
+    sure(del, () => { drop([x.t]); again(); });
   });
   const all = app.querySelector('.rb-del-all');
-  if (all) sure(all, () => { drop(list.map((x) => x.t)); app.querySelector('.rb-saved').remove(); });
+  if (all) sure(all, () => { drop(list.map((x) => x.t)); again(); });
   if (!quiet) say('Em muốn chụp hay tô khối của em?');
   window.addEventListener('tth:cloud-pulled', onPulled); // có khối lưu ở máy khác vừa tải về
   pullIfStale();
@@ -271,7 +275,7 @@ function mountPaint(app, { bg, sound, onBack, onSolve, onCamera, scan }) {
     if (r.ok) {
       bad = new Set();
       if (isSolved(s)) { sfx.ding(); refresh(); tell('Khối này đã đủ màu rồi! Em xoay cho rối, tô lại rồi mình cùng giải.'); return; }
-      sfx.ding(); saveOwn({ cur: s }); onSolve(s);
+      sfx.ding(); saveOwn({ cur: s, n: 0 }); onSolve(s);
       return;
     }
     sfx.boing(); hold(r); tell(r.msg);

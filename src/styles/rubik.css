@@ -66,6 +66,9 @@
 .rb-acts { flex: 0 0 11cqh; display: flex; gap: .4rem; }
 .rb-acts button { flex: 1 1 0; min-width: 0; border: 1px solid #CBD5E1; border-radius: 14px; background: #fff; font-weight: 700; font-size: clamp(.8rem, min(3.1cqw, 3.8cqh), 1.15rem); padding: 0 .2rem; white-space: nowrap; }
 .rb-acts button[hidden] { display: none; }
+.rb-acts button.rb-quit { background: #fff; border-color: #CBD5E1; } .rb-acts button.rb-quit.is-sure { background: #FFE4E6; border-color: #E11D48; color: #BE123C; }
+.rb-saved .rb-open { min-width: 7.2rem; } .rb-going .rb-open { background: #EFF6FF; border-color: #3B82F6; } .rb-going small { font-weight: 700; color: #1D4ED8; }
+.rb-total { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rb-acts .is-wide { flex-grow: 2; }
 .rb-acts [data-act="hint"] { background: #FEF9C3; border-color: #FACC15; }
 .rb-acts [data-act="next"] { background: #2563EB; border-color: #1D4ED8; color: #fff; }
@@ -164,6 +167,7 @@
   .rb-say p { font-size: .92rem; line-height: 1.24; } .rb-say svg { width: 13cqw; } .rb-pad { flex-basis: 34cqh; }
   .rb-colors, .rb-tabs { flex-basis: 19cqh; } .rb-colors button { padding: .2rem; gap: .15rem; } .rb-tabs button { gap: .1rem; padding: .1rem; } .rb-mini { width: 10.5cqh; height: 10.5cqh; }
 }
+@media (max-width: 520px) { .rb-top h1:has(+ .rb-total) { font-size: .92rem; padding: .3rem .5rem; white-space: nowrap; } .rb-total { font-size: .88rem; padding: .3rem .55rem; } }
 @media (max-aspect-ratio: 1/1) and (max-height: 600px) { .rb-pad { flex-basis: 31cqh; } .rb-strip { flex-basis: 17cqh; } .rb-say p { font-size: .86rem; line-height: 1.2; } }
 /* Điện thoại cầm ngang */
 @media (max-height: 480px) {

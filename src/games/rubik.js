@@ -8,11 +8,11 @@
 import '../styles/preschool.css'; // pháo giấy (fx.js rain)
 import '../styles/rubik.css';
 import { SOLVED, apply, scramble, invert, parse, center } from './rubik/cube.js';
-import { STAGES, stageOf, daisyCount, nextStep, solve } from './rubik/solver.js';
+import { STAGES, stageOf, daisyCount, nextStep, solve, stepsLeft } from './rubik/solver.js';
 import { createCubeView } from './rubik/view3d.js';
 import { LESSONS, PARTS, moveName } from './rubik/lessons.js';
 import { load, saveStep, markDone, addSolve, bestTime, mmss } from './rubik/store.js';
-import { mountOwn, loadOwn, saveOwn } from './rubik/own.js';
+import { mountOwn, loadOwn, saveOwn, sure } from './rubik/own.js';
 import { roomBackdrop, buddy, moveIcon } from './rubik/art.js';
 import { awardFixedStars } from '../engine/stars.js';
 import { getProfileGrade } from '../engine/profile.js';
@@ -81,7 +81,7 @@ export function render(app, onBack) {
         <button type="button" class="rb-lesson${d.done[l.id] ? ' is-done' : ''}${l === next ? ' is-next' : ''}" data-id="${l.id}"><span class="rb-ic">${l.icon}</span><span class="rb-lt"><b>${l.title}</b><small>${l.sub}</small></span><span class="rb-mark">${d.done[l.id] ? '✓' : l === next ? '▶' : ''}</span></button>`).join('')}</section>`).join('')}</div>
       <div class="rb-bottom"><button type="button" class="rb-full" data-id="full"><span class="rb-ic">🏆</span><span class="rb-lt"><b>Giải cả khối</b><small>${n ? `Đã giải ${n} lần${best != null ? `, nhanh nhất ${mmss(best)}` : ''}` : 'Khối trộn ngẫu nhiên, có gợi ý từng bước'}</small></span><span class="rb-mark">▶</span></button>
         <button type="button" class="rb-full rb-mine" data-own><span class="rb-ic">🎨</span><span class="rb-lt"><b>Khối của em</b><small>Chụp khối thật, app chỉ từng bước để giải</small></span><span class="rb-mark">▶</span></button></div></div>`;
-    app.querySelector('[data-own]').onclick = () => { sfx.tap(); showOwn(); };
+    app.querySelector('[data-own]').onclick = () => { sfx.tap(); showPaint(); };
     app.querySelector('[data-act="back"]').onclick = () => { clear(); onBack(); };
     app.querySelectorAll('[data-id]').forEach((b) => { b.onclick = () => { sfx.tap(); openLesson(b.dataset.id === 'full' ? FULL : LESSONS.find((l) => l.id === b.dataset.id)); }; });
     wireSound();
@@ -89,15 +89,9 @@ export function render(app, onBack) {
   }
 
   // ── 🎨 Khối của em ──
-  function showOwn() {
-    clear();
-    const { cur } = loadOwn();
-    if (cur && stageOf(cur) < 8) { openLesson(own(cur)); return; } // đang giải dở: vào tiếp, muốn tô lại thì bấm 🎨
-    showPaint();
-  }
   function showPaint(edit = false) {
     clear();
-    cleanup = mountOwn(app, { bg: roomBackdrop(), sound: sound(), wire: wireSound, edit, onBack: showMap, onSolve: (s) => openLesson(own(s)) });
+    cleanup = mountOwn(app, { bg: roomBackdrop(), sound: sound(), wire: wireSound, edit, onBack: showMap, onSolve: (s) => openLesson(own(s)), onResume: (s) => openLesson(own(s)) });
   }
 
   // ── Một bài ──
@@ -106,7 +100,7 @@ export function render(app, onBack) {
     const saved = load();
     let idx = startAt ?? (saved.done[L.id] ? 0 : Math.min(saved.step[L.id] || 0, L.steps.length - 1));
     app.innerHTML = `<div class="rb rb-play"><div class="rb-bg">${roomBackdrop()}</div>
-      <header class="rb-top"><button type="button" class="rb-round" data-act="back" aria-label="Về lộ trình">‹</button><h1>${L.icon} ${L.title}</h1>
+      <header class="rb-top"><button type="button" class="rb-round" data-act="back" aria-label="Về lộ trình">‹</button><h1>${L.icon} ${L.title}</h1>${L.id === 'own' ? '<b class="rb-count rb-total"></b>' : ''}
         <span class="rb-dots">${L.steps.length > 1 ? L.steps.map((_, i) => `<i data-dot="${i}"></i>`).join('') : ''}</span>${sound()}</header>
       <div class="rb-main"><section class="rb-stage"><div class="rb-flag"></div><div class="rb-cube"></div>
           <button type="button" class="rb-peek" data-act="peek" aria-pressed="false">👀 Mặt sau</button><div class="rb-result" hidden></div></section>
@@ -119,6 +113,9 @@ export function render(app, onBack) {
     const sayEl = $('.rb-say p'), strip = $('.rb-strip'), flag = $('.rb-flag'), result = $('.rb-result');
 
     const mine = L.id === 'own';
+    let made = 0, later = 0;                          // khối của em: số bước đã xoay, số bước sau dãy đang chỉ
+    const left = () => (track ? track.tokens.length - track.i : 0) + later;
+    const drawTotal = () => { const all = made + left(); $('.rb-total').textContent = `Bước ${Math.min(made + 1, all)}/${all}`; };
     let step = null, cur = SOLVED, run = 0, dead = false, finished = false;
     let track = null, follow = false;                // dãy bước đang theo (bài mẫu hoặc gợi ý)
     let cp = null, since = [], past = [];             // mốc an toàn gần nhất, các bước từ mốc, mọi bước (để lùi)
@@ -209,7 +206,7 @@ export function render(app, onBack) {
         return;
       }
       if (step.practice == null) return;
-      past.push({ m, cp, since: [...since] });
+      past.push({ m, cp, since: [...since], made });
       const st = stageOf(cur), goal = step.practice === 'full' || mine ? 8 : step.practice + 1;
       const up = st > cp.stage;
       if (st >= cp.stage) { cp = { state: cur, stage: st }; since = []; } else if (since.length && since[since.length - 1] === invert(m)[0]) since.pop(); else since.push(m);
@@ -229,19 +226,22 @@ export function render(app, onBack) {
 
     // Khối của em: lúc nào cũng có sẵn bước tiếp theo trên màn hình.
     function afterOwn(m, st, up) {
-      saveOwn({ cur });
-      if (st >= 8) { roundDone(); return; }
-      const ok = !!track?.feed(m);
+      const i0 = track?.i, ok = !!track?.feed(m);
+      if (!ok || track.i > i0) made++; // U2 xoay nửa chừng chưa tính
+      saveOwn({ cur, n: made });
+      if (st >= 8) { later = 0; roundDone(); return; }
       if (up) { sfx.ding(); drawFlag(); }
-      if (ok && !track.done) { drawStrip(); return; }
-      planOwn(up ? `Xong ${STAGES[st - 1].title}! ` : '');
+      if (ok && !track.done) { drawStrip(); drawTotal(); return; }
+      planOwn(up ? (n) => `Xong ${STAGES[st - 1].title}! Còn ${n} bước. ` : '');
     }
     /** Chỉ việc tiếp theo từ đúng trạng thái khối thật đang có. */
     function planOwn(lead = '') {
       let plan = nextStep(cp.state), { t, rest } = locate(plan, since);
+      later = stepsLeft(cp.state) - (rest.length ? t.i : plan.moves.length);
       if (rest.length > 8) { // lệch quá xa: tính lại từ chính khối đang có
         cp = { state: cur, stage: stageOf(cur) }; since = [];
         plan = nextStep(cur); t = tracker(plan.moves, plan.pre);
+        later = stepsLeft(cur) - plan.moves.length;
         drawFlag();
       } else if (rest.length) {
         plan = { focus: plan.focus, text: rest.length > 1 ? 'Các bước vừa rồi khác lời chỉ. Em xoay ngược lại theo mũi tên.' : 'Bước vừa rồi khác lời chỉ. Em xoay ngược lại theo mũi tên.' };
@@ -249,8 +249,8 @@ export function render(app, onBack) {
       }
       track = t;
       view.setGlow(plan.focus);
-      drawStrip();
-      tell(lead + plan.text);
+      drawStrip(); drawTotal();
+      tell((typeof lead === 'function' ? lead(left()) : lead) + plan.text);
     }
 
     async function hint() {
@@ -343,10 +343,10 @@ export function render(app, onBack) {
 
     function startOwn() {
       setCube(L.start); since = []; past = []; hinted = true;
-      cp = { state: cur, stage: stageOf(cur) };
+      cp = { state: cur, stage: stageOf(cur) }; made = loadOwn().n;
       drawFlag();
-      show(true, 'undo', 'redo'); A('prev').hidden = true; A('redo').textContent = '🎨 Tô lại'; A('next').textContent = 'Đã xoay ›';
-      planOwn('So hình với khối thật, xoay một bước rồi bấm Đã xoay. ');
+      show(true, 'undo', 'redo', 'hint'); A('prev').hidden = true; A('hint').className = 'rb-quit'; A('hint').textContent = 'Bỏ cuộc'; A('redo').textContent = '🎨 Tô lại'; A('next').textContent = 'Đã xoay ›';
+      planOwn((n) => `Còn ${n} bước là xong. Xoay khối thật theo hình rồi bấm Đã xoay. `);
     }
     function newRound() {
       run++; queue = []; finished = false; hinted = false; result.hidden = true; past = []; since = [];
@@ -372,7 +372,7 @@ export function render(app, onBack) {
       drawFlag();
       show(false, 'undo', 'redo', 'hint');
       if (mine) {
-        show(false, 'next'); saveOwn({ cur: null, paint: '', id: null }); // khối tô sau là khối mới, không ghi đè khối vừa giải
+        show(false, 'next'); $('.rb-total').textContent = `Xong ${made} bước`; saveOwn({ cur: null, n: 0, paint: '', id: null }); // khối tô sau là khối mới, không ghi đè khối vừa giải
         rain(); sfx.fanfare(); award();
         tell('Khối thật của em đã đủ màu! Giỏi quá!');
         card('🎉 Khối của em xong rồi!', '', [['Lộ trình', showMap], ['🎨 Khối mới', () => showPaint()]]);
@@ -402,7 +402,7 @@ export function render(app, onBack) {
     }
 
     app.querySelectorAll('.rb-pad button').forEach((b) => { b.onclick = () => push(b.dataset.m); });
-    A('back').onclick = showMap;
+    A('back').onclick = mine ? () => showPaint() : showMap; // khối của em: về danh sách khối, khối đang giải nằm ở đó để vào tiếp
     A('prev').onclick = () => { sfx.tap(); openStep(idx - 1); };
     A('next').onclick = () => {
       sfx.tap();
@@ -415,15 +415,16 @@ export function render(app, onBack) {
       }
  if (idx < L.steps.length - 1) openStep(idx + 1); else lessonDone();
     };
-    A('hint').onclick = hint;
+    if (mine) sure(A('hint'), () => { saveOwn({ cur: null, n: 0 }); showPaint(); }, 'Bỏ thật?');
+    else A('hint').onclick = hint;
     A('redo').onclick = () => { sfx.tap(); if (mine) { let s = cur; while (center(s, 'F') !== 'F') s = apply(s, 'y'); saveOwn({ paint: s, id: null }); showPaint(true); return; } if (step.practice != null) newRound(); else if (step.demo) { if (!pumping) demo(); } else openStep(idx); };
     A('undo').onclick = async () => {
       if (finished || pumping || !past.length) return;
       const p = past.pop();
       if (track) dropTrack();
       if (!(await play(invert(p.m), 200))) return;
-      ({ cp, since } = p); // về đúng mốc của lúc trước khi xoay
-      if (mine) { saveOwn({ cur }); drawFlag(); planOwn('Hình lùi một bước. Xoay khối thật về giống hình. '); return; }
+      ({ cp, since, made } = p); // về đúng mốc của lúc trước khi xoay
+      if (mine) { saveOwn({ cur, n: made }); drawFlag(); planOwn('Hình lùi một bước. Xoay khối thật về giống hình. '); return; }
       drawFlag(); idleStrip();
     };
     A('peek').onclick = () => { const on = A('peek').getAttribute('aria-pressed') !== 'true'; A('peek').setAttribute('aria-pressed', String(on)); A('peek').textContent = on ? '👀 Mặt trước' : '👀 Mặt sau'; view.setPeek(on).then(() => { if (track && !dead) drawStrip(); }); };
