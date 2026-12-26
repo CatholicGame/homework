@@ -36,10 +36,10 @@ Xem mẫu → làm theo mũi tên (sai thì khối tự quay lại) → tự là
 Lần đầu vào thì chọn 📷 Chụp 6 mặt hoặc 🎨 Tô từng ô. Chụp xong vẫn qua màn tô để so và sửa.
 
 1. Tô 6 mặt, thẳng trên khối 3D: khối tự xoay tới mặt đang tô đúng cách cầm khối thật, kéo khối sang mặt nào thì chọn luôn mặt đó (ô mặt bên dưới đổi theo). Nút ▦ đổi sang bảng phẳng từng mặt; ở đó bốn dải quanh ô là màu tâm của mặt kề, để cầm khối đúng chiều. Khối có tâm đỏ và cam đổi bên: chạm ô giữa của mặt đó.
-2. Kiểm tra (`validate.js`): khối nhỏ không tồn tại hoặc trùng thì viền hồng đúng các khối nhỏ đó; màu hợp lệ mà không thể giải (góc bị vặn, lắp sai) thì báo riêng.
+2. Kiểm tra (`validate.js`): khối nhỏ không tồn tại hoặc trùng thì viền hồng đúng các khối nhỏ đó; màu hợp lệ mà không thể giải thì nói rõ chỗ nghi: hai ô nhầm màu cho nhau (viền hồng ô đỏ, cam), hoặc một góc bị vặn lúc chơi (chỉ vặn lại góc đó một nấc, bấm Đã vặn là giải tiếp, không phải tháo khối).
 3. Chỉ từng bước: bé xoay khối thật rồi bấm Đã xoay. Hình không bao giờ tự lùi, vì khối thật không lùi theo; xoay khác lời chỉ thì app chỉ tiếp từ trạng thái mới.
 
-Khối đang tô và đang giải dở lưu trên máy (`rubik-own`), không đồng bộ. Chưa hỗ trợ khối có bộ màu khác (vd. trắng đối diện xanh dương).
+Khối đang tô, đang giải dở và 12 khối đã lưu gần nhất nằm trên máy (`rubik-own`), không đồng bộ. Khối đủ màu tự lưu khi chụp xong hoặc khi bấm Kiểm tra, chỉ trạng thái, không có ảnh; mở lại ở màn chọn cách nhập. Nút 📤 JSON xuất khối đang mở (chữ cái màu từng mặt, trạng thái, kết quả kiểm, màu camera đọc ở 54 ô) để gửi đi tìm lỗi. Chưa hỗ trợ khối có bộ màu khác (vd. trắng đối diện xanh dương).
 
 ### 📷 Chụp 6 mặt (`camera.js`, `scan.js`)
 - Đưa mặt khối vào khung 3×3, chụp từng mặt; khối 3D mẫu tự xoay tới mặt cần chụp (mặt tham chiếu ở trên) để bé cầm theo; bốn dải quanh khung là màu tâm của mặt kề. Chấm giữa ô là màu app đang thấy, kèm chữ cái R G B W O Y. Camera trước thì hình và hai dải trái phải soi gương.

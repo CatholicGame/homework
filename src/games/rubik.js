@@ -95,9 +95,9 @@ export function render(app, onBack) {
     if (cur && stageOf(cur) < 8) { openLesson(own(cur)); return; } // đang giải dở: vào tiếp, muốn tô lại thì bấm 🎨
     showPaint();
   }
-  function showPaint() {
+  function showPaint(edit = false) {
     clear();
-    cleanup = mountOwn(app, { bg: roomBackdrop(), sound: sound(), wire: wireSound, onBack: showMap, onSolve: (s) => openLesson(own(s)) });
+    cleanup = mountOwn(app, { bg: roomBackdrop(), sound: sound(), wire: wireSound, edit, onBack: showMap, onSolve: (s) => openLesson(own(s)) });
   }
 
   // ── Một bài ──
@@ -375,7 +375,7 @@ export function render(app, onBack) {
         show(false, 'next'); saveOwn({ cur: null, paint: '' });
         rain(); sfx.fanfare(); award();
         tell('Khối thật của em đã đủ màu! Giỏi quá!');
-        card('🎉 Khối của em xong rồi!', '', [['Lộ trình', showMap], ['🎨 Khối mới', showPaint]]);
+        card('🎉 Khối của em xong rồi!', '', [['Lộ trình', showMap], ['🎨 Khối mới', () => showPaint()]]);
         return;
       }
       if (step.practice === 'full') {
@@ -416,7 +416,7 @@ export function render(app, onBack) {
  if (idx < L.steps.length - 1) openStep(idx + 1); else lessonDone();
     };
     A('hint').onclick = hint;
-    A('redo').onclick = () => { sfx.tap(); if (mine) { let s = cur; while (center(s, 'F') !== 'F') s = apply(s, 'y'); saveOwn({ paint: s }); showPaint(); return; } if (step.practice != null) newRound(); else if (step.demo) { if (!pumping) demo(); } else openStep(idx); };
+    A('redo').onclick = () => { sfx.tap(); if (mine) { let s = cur; while (center(s, 'F') !== 'F') s = apply(s, 'y'); saveOwn({ paint: s, id: null }); showPaint(true); return; } if (step.practice != null) newRound(); else if (step.demo) { if (!pumping) demo(); } else openStep(idx); };
     A('undo').onclick = async () => {
       if (finished || pumping || !past.length) return;
       const p = past.pop();

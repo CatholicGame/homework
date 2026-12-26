@@ -50,11 +50,11 @@ for (const L of LESSONS) L.steps.forEach((s, i) => {
     ok(C.isSolved(solve(s).state), 'khối đổi bên đỏ cam không giải được');
     const cn = C.PIECES.filter((p) => p.kind === 'goc'), ed = C.PIECES.filter((p) => p.kind === 'canh');
     const g = cn[i % 8], cells = g.faces.map((f) => C.at(...g.p, f)), v = cells.map((c) => s[c]);
-    ok(validate(put(s, cells, [v[1], v[2], v[0]])).kind === 'van', 'không thấy góc vặn');
+    for (const t of [[v[1], v[2], v[0]], [v[2], v[0], v[1]]]) { const r = validate(put(s, cells, t)); ok(r.kind === 'van' && r.why === 'goc' && validate(r.fixed).ok, 'góc vặn: không thấy hoặc cách vặn lại sai'); }
     ok(validate(put(s, cells, [v[1], v[0], v[2]])).kind === 'mau', 'không thấy góc ngược chiều');
     const e = ed[i % 12], e2 = ed[(i + 5) % 12], ec = e.faces.map((f) => C.at(...e.p, f)), fc = e2.faces.map((f) => C.at(...e2.p, f)), ev = ec.map((c) => s[c]), fv = fc.map((c) => s[c]);
     ok(validate(put(s, ec, [ev[1], ev[0]])).kind === 'van', 'không thấy cạnh lật');
-    ok(validate(put(s, [...ec, ...fc], [...fv, ...ev])).kind === 'van', 'không thấy hai cạnh đổi chỗ');
+    ok(validate(put(s, [...ec, ...fc], [...fv, ...ev])).kind === 'van' && ['doi', 'khac'].includes(validate(put(s, [...ec, ...fc], [...fv, ...ev])).why), 'không thấy hai cạnh đổi chỗ');
     if (i < 10) for (let c = 0; c < 54; c++) if (!centers.has(c)) for (const f of C.FACES) if (f !== s[c]) { const r = validate(put(s, [c], [f])); ok(r.kind === 'mau' && r.cells.includes(c), 'tô nhầm một ô mà không chỉ ra ô đó'); }
   }
   ok(validate(put(C.SOLVED, [0], ['.'])).kind === 'thieu', 'ô trống');

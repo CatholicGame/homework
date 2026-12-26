@@ -117,6 +117,15 @@
 .rb-lens.is-shot .rb-aim { outline: 6px solid #22C55E; }
 .rb-snap { flex: 0 0 24cqh; min-height: 0; border-radius: 20px; background: #2563EB; border: 1px solid #1D4ED8; border-bottom-width: 5px; font-weight: 800; font-size: clamp(1.2rem, min(8cqw, 9cqh), 2.4rem); line-height: 1.1; }
 .rb .rb-snap { color: #fff; } .rb-snap:active { transform: translateY(2px); } .rb-snap:disabled { background: #94A3B8; border-color: #94A3B8; }
+.rb-saved { flex: none; display: flex; flex-direction: column; gap: .3rem; background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 20px; padding: .5rem .8rem; }
+.rb-saved h2 { margin: 0; font-size: clamp(.95rem, 2.4vmin, 1.3rem); line-height: 1.2; } .rb-saved > div { display: flex; gap: .6rem; overflow-x: auto; padding-bottom: .2rem; }
+.rb-saved span { position: relative; flex: none; } .rb-open { display: flex; flex-direction: column; align-items: center; background: #fff; border: 1px solid #CBD5E1; border-radius: 14px; padding: .4rem .7rem .25rem; }
+.rb-open svg { width: clamp(3.4rem, 13vmin, 7rem); display: block; } .rb-open small { font-size: clamp(.75rem, 1.9vmin, .95rem); color: #475569; white-space: nowrap; }
+.rb-del { position: absolute; top: .2rem; right: .2rem; min-width: 1.9rem; height: 1.9rem; padding: 0 .4rem; border-radius: 99px; border: 1px solid #CBD5E1; background: #fff; font-size: .85rem; font-weight: 700; line-height: 1; } .rb-del.is-sure { background: #E11D48; border-color: #BE123C; }
+.rb-saved header { display: flex; align-items: center; justify-content: space-between; gap: .6rem; } .rb-del-all { position: static; min-width: 6.2rem; height: 2.2rem; padding: 0 .8rem; font-size: 1rem; }
+.rb .rb-del.is-sure { color: #fff; }
+.rb-json { left: auto; right: 0; } .rb-result .rb-shut { position: absolute; top: .4rem; right: .4rem; width: 2.2rem; min-height: 0; height: 2.2rem; border-radius: 50%; font-size: 1rem; }
+.rb-result.rb-send .rb-shut { background: #fff; border-color: #CBD5E1; color: #1E293B; }
 /* Khối 3D mẫu: xoay tới mặt cần chụp */
 .rb-guide { position: relative; flex: none; align-self: stretch; width: min(46cqw, 44cqh); pointer-events: none; }
 .rb-guide canvas { position: absolute; inset: 0; } .rb-guide.is-mirror { transform: scaleX(-1); }

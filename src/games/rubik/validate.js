@@ -50,8 +50,19 @@ export function validate(s) {
     const count = off.length ? ` Mỗi màu phải có 9 ô, nhưng ${off.map(([c, k]) => `${COLORS[c].name} có ${k}`).join(', ')}.` : '';
     return { ok: false, kind: 'mau', cells: [...bad], msg: `Có chỗ tô chưa giống khối thật. Em xem lại các ô viền hồng.${count}` };
   }
-  if (twist % 3 || flip % 2 || oddPerm(perm.canh) !== oddPerm(perm.goc)) {
-    return { ok: false, kind: 'van', cells: [], msg: 'Khối này không thể giải được. Em so lại từng mặt với khối thật. Nếu giống hết thì khối đã bị vặn góc hoặc lắp sai, nhờ người lớn tháo ra lắp lại.' };
+  // Khối chỉ xoay rối thì ba số này luôn đúng, nên sai ở đâu cho biết nên nghi chỗ nào. Hay gặp nhất là đọc nhầm màu.
+  const odd = oddPerm(perm.canh) !== oddPerm(perm.goc), flipped = flip % 2 === 1, tw = twist % 3;
+  if (tw && !flipped && !odd) {
+    const cw = tw === 2; // tổng lệch 2: vặn thêm một nấc xuôi kim đồng hồ là về 0
+    const pc = corners.find((p) => p.p.every((v) => v === 1)), at3 = clockwise(pc).map((f) => at(...pc.p, f)), fixed = [...s];
+    at3.forEach((c, i) => { fixed[at3[(i + (cw ? 1 : 2)) % 3]] = s[c]; });
+    return { ok: false, kind: 'van', why: 'goc', cells: at3, fixed: fixed.join(''), msg: `Em so lại 6 mặt trước. Nếu giống hết thì một góc đã bị vặn lúc chơi. Cầm góc viền hồng của khối thật, vặn riêng góc đó ${cw ? 'xuôi' : 'ngược'} chiều kim đồng hồ một nấc, rồi bấm Đã vặn.` };
   }
+  if (odd && !flipped && !tw) {
+    // Hai cạnh như bị đổi chỗ: thường là đỏ và cam đọc nhầm cho nhau.
+    const cells = edges.flatMap(cellsOf).filter((c) => s[c] === 'R' || s[c] === 'L');
+    return { ok: false, kind: 'van', why: 'doi', cells, msg: 'Có hai ô bị nhầm màu cho nhau, thường là đỏ với cam. Em so kĩ các ô viền hồng với khối thật rồi sửa lại.' };
+  }
+  if (tw || flipped || odd) return { ok: false, kind: 'van', why: 'khac', cells: [], msg: 'Có ô chưa giống khối thật nhưng app chưa biết ô nào. Em so từng mặt, nhớ cầm đúng chiều, hoặc bấm Chụp để chụp lại.' };
   return { ok: true };
 }

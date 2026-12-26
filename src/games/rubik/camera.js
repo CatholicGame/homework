@@ -14,7 +14,7 @@ const AIM = 0.8;   // khung 3×3 so với phần đang hiện (khớp .rb-aim in
 const PX = 60;     // mỗi ô khi đọc màu
 const PATCH = 24;  // chỉ đọc giữa ô, tránh viền đen và ô bên cạnh
 /** Chữ cái tên màu tiếng Anh, hiện cạnh chấm màu. */
-const LETTER = { U: 'Y', D: 'W', F: 'G', B: 'B', R: 'O', L: 'R' };
+export const LETTER = { U: 'Y', D: 'W', F: 'G', B: 'B', R: 'O', L: 'R' };
 const TOP = { F: 'U', R: 'U', B: 'U', L: 'U', U: 'B', D: 'F' };
 const ask = (f) => `Cầm khối giống hình: tâm ${COLORS[f].name} ở giữa, ${COLORS[TOP[f]].name} ở trên. Khít 9 ô thì bấm Chụp.`;
 
