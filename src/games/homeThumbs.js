@@ -219,6 +219,13 @@ const SCENES = {
     + `<rect x="104" y="14" width="112" height="40" rx="8" fill="#fff" stroke="${LINE}" stroke-width="1"/>${txt(160, 41, 'ABC 🎧', { s: 18, c: '#4C1D95' })}`
     + `<ellipse cx="160" cy="176" rx="170" ry="30" fill="#4C1D95"/>`
     + ['nam', 'linh', 'minh', 'mai'].map((who, i) => `${person(58 + i * 68, 148, who, i === 2 ? 'cheer' : 'stand', { s: 0.5, mood: 'joy' })}<g transform="translate(${58 + i * 68} 168)"><rect x="-22" y="-26" width="44" height="30" rx="4" fill="${['#F59E0B', '#EC4899', '#10B981', '#0EA5E9'][i]}" stroke="${LINE}" stroke-width="0.8"/>${txt(0, -6, 'ABCD'[i], { s: 12, c: '#fff' })}</g>`).join(''),
+  // Tập xoay Rubik: khối 3×3 nhìn từ góc trên phải
+  'rubik': () => skyBg('#BFDBFE', '#EFF6FF') + `<rect y="136" width="320" height="44" fill="#EBC08F"/><ellipse cx="160" cy="158" rx="74" ry="12" fill="#C99A63"/>`
+    + (() => {
+      const q = (o, u, v, cols) => cols.map((c, i) => { const p = (a, b) => `${o[0] + u[0] * a + v[0] * b},${o[1] + u[1] * a + v[1] * b}`; const x = i % 3, y = Math.floor(i / 3); return `<polygon points="${p(x, y)} ${p(x + 1, y)} ${p(x + 1, y + 1)} ${p(x, y + 1)}" fill="${c}" stroke="#334155" stroke-width="2.2" stroke-linejoin="round"/>`; }).join('');
+      const [Y, G, O, R, B, W] = ['#FACC15', '#22A447', '#F97316', '#DC2626', '#2563EB', '#fff'];
+      return q([160, 16], [20, 10], [-20, 10], [Y, Y, B, Y, Y, Y, W, Y, R]) + q([100, 46], [20, 10], [0, 24], [G, G, O, G, G, G, Y, G, G]) + q([160, 76], [20, -10], [0, 24], [B, O, O, O, O, W, O, O, O]);
+    })(),
   // Đảo Trí Nhớ: đảo cát có thẻ úp
   'memory-island': () => skyBg('#7DD3FC', '#E0F2FE') + sun(276, 30, 14, false) + `<rect y="104" width="320" height="76" fill="#38BDF8"/><path d="M0 110 Q40 104 80 110 T160 110 T240 110 T320 110" stroke="#E0F2FE" stroke-width="2" fill="none"/>`
     + `<ellipse cx="160" cy="132" rx="130" ry="30" fill="#FDE68A" stroke="${LINE}" stroke-width="1"/>` + tree(56, 132, 0.6)

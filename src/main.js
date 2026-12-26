@@ -426,6 +426,7 @@ function navigate(gameId, opts = {}) {
     'en3-review': () => import('./games/english3Review.js'),
     'cn3-review': () => import('./games/congNghe3Review.js'),
     'tv2-tools': () => import('./games/tv2Tools.js'),
+    'rubik': () => import('./games/rubik.js'),
     'life-skills': () => import('./games/lifeSkills.js'),
   };
 

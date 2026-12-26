@@ -1,0 +1,442 @@
+/**
+ * 🧊 Tập xoay Rubik 3×3: lộ trình 11 bài từ làm quen tới giải cả khối, học trên khối 3D (docs/rubik/thiet-ke.md).
+ *   rubik/cube.js     mô hình khối, phép xoay      rubik/solver.js  bộ giải từng việc nhỏ (gợi ý 💡)
+ *   rubik/view3d.js   khối 3D, kéo để xoay         rubik/lessons.js nội dung bài      rubik/store.js tiến độ
+ *   rubik/own.js      🎨 Khối của em: tô màu khối thật   rubik/validate.js kiểm khối tô có giải được không
+ * Kiểm dữ liệu: node scripts/check-rubik.mjs. Trang thử: scripts/rubik-dev.html
+ */
+import '../styles/preschool.css'; // pháo giấy (fx.js rain)
+import '../styles/rubik.css';
+import { SOLVED, apply, scramble, invert, parse, center } from './rubik/cube.js';
+import { STAGES, stageOf, daisyCount, nextStep, solve } from './rubik/solver.js';
+import { createCubeView } from './rubik/view3d.js';
+import { LESSONS, PARTS, moveName } from './rubik/lessons.js';
+import { load, saveStep, markDone, addSolve, bestTime, mmss } from './rubik/store.js';
+import { mountOwn, loadOwn, saveOwn } from './rubik/own.js';
+import { roomBackdrop, buddy, moveIcon } from './rubik/art.js';
+import { awardFixedStars } from '../engine/stars.js';
+import { getProfileGrade } from '../engine/profile.js';
+import { say, stopSpeaking, sfx, rain, isMuted, setMuted } from './preschool/fx.js';
+
+const FULL = { id: 'full', icon: '🏆', title: 'Giải cả khối', stars: 5, steps: [{ say: 'Khối đã trộn. Giải lần lượt 8 chặng, vàng luôn ở trên. Bí thì bấm 💡.', practice: 'full', rounds: 1 }] };
+/** 🎨 Khối của em: khối trên màn hình đi song song khối thật, nên không bao giờ tự lùi hay nhảy trạng thái. */
+const own = (start) => ({ id: 'own', icon: '🎨', title: 'Khối của em', stars: 5, start, steps: [{ say: '', practice: 'own', rounds: 1 }] });
+const PAD = ['L', "L'", 'U', "U'", 'F', "F'", 'y', "R'", 'R', "D'", 'D', "B'", 'B', "y'"];
+const KIND = { tam: 'tâm', canh: 'cạnh', goc: 'góc' };
+const PAGE = 8;
+
+/** Theo dõi bé có đi đúng dãy bước không. U2 nhận hai lần xoay cùng chiều, chiều nào cũng được. */
+function tracker(tokens, pre = 0) {
+  let i = 0, half = null;
+  return {
+    tokens, pre,
+    get i() { return i; },
+    get done() { return i >= tokens.length; },
+    get next() { return half || (tokens[i]?.[1] === '2' ? tokens[i][0] : tokens[i]) || null; },
+    get half() { return !!half; },
+    feed(m) {
+      const want = tokens[i];
+      if (!want) return false;
+      if (want[1] !== '2') { if (m !== want) return false; i++; return true; }
+      if (m[0] !== want[0]) return false;
+      if (!half) { half = m; return true; }
+      if (half !== m) { half = null; return true; } // quay ngược lại: như chưa xoay
+      half = null; i++; return true;
+    },
+  };
+}
+
+/** So các bước đã xoay với kế hoạch: đi đúng tới đâu, phần lệch `rest` cần xoay ngược lại. */
+function locate(plan, since) {
+  const t = tracker(plan.moves, plan.pre);
+  let k = 0;
+  while (k < since.length && !t.done && t.feed(since[k])) k++;
+  return { t, keep: since.slice(0, k), rest: since.slice(k) };
+}
+
+/** Khối trộn đã làm xong đúng `k` chặng, tâm xanh lá trước mặt. */
+function practiceState(k) {
+  for (;;) {
+    let s = apply(SOLVED, scramble(20));
+    if (k) s = solve(s, k).state;
+    while (center(s, 'F') !== 'F') s = apply(s, 'y');
+    if (stageOf(s) === k && (k || daisyCount(s) <= 1)) return s;
+  }
+}
+
+export function render(app, onBack) {
+  const grade = Math.max(1, getProfileGrade() || 3);
+  let cleanup = null;
+  const clear = () => { cleanup?.(); cleanup = null; stopSpeaking(); };
+  const sound = () => `<button type="button" class="rb-round" data-act="sound" aria-label="Bật tắt tiếng">${isMuted() ? '🔇' : '🔊'}</button>`;
+  const wireSound = () => { const b = app.querySelector('[data-act="sound"]'); b.onclick = () => { setMuted(!isMuted()); b.textContent = isMuted() ? '🔇' : '🔊'; }; };
+
+  // ── Lộ trình ──
+  function showMap() {
+    clear();
+    const d = load(), next = LESSONS.find((l) => !d.done[l.id]), best = bestTime(d), n = Object.keys(d.solves).length;
+    app.innerHTML = `<div class="rb rb-map"><div class="rb-bg">${roomBackdrop()}</div>
+      <header class="rb-top"><button type="button" class="rb-round" data-act="back" aria-label="Quay lại">‹</button><h1>🧊 Tập xoay Rubik</h1><span class="rb-count">${LESSONS.filter((l) => d.done[l.id]).length}/${LESSONS.length} bài</span>${sound()}</header>
+      <div class="rb-parts">${PARTS.map((p, i) => `<section class="rb-part"><h2>${i + 1}. ${p}</h2>${LESSONS.filter((l) => l.part === i).map((l) => `
+        <button type="button" class="rb-lesson${d.done[l.id] ? ' is-done' : ''}${l === next ? ' is-next' : ''}" data-id="${l.id}"><span class="rb-ic">${l.icon}</span><span class="rb-lt"><b>${l.title}</b><small>${l.sub}</small></span><span class="rb-mark">${d.done[l.id] ? '✓' : l === next ? '▶' : ''}</span></button>`).join('')}</section>`).join('')}</div>
+      <div class="rb-bottom"><button type="button" class="rb-full" data-id="full"><span class="rb-ic">🏆</span><span class="rb-lt"><b>Giải cả khối</b><small>${n ? `Đã giải ${n} lần${best != null ? `, nhanh nhất ${mmss(best)}` : ''}` : 'Khối trộn ngẫu nhiên, có gợi ý từng bước'}</small></span><span class="rb-mark">▶</span></button>
+        <button type="button" class="rb-full rb-mine" data-own><span class="rb-ic">🎨</span><span class="rb-lt"><b>Khối của em</b><small>Tô màu khối thật, app chỉ từng bước để giải</small></span><span class="rb-mark">▶</span></button></div></div>`;
+    app.querySelector('[data-own]').onclick = () => { sfx.tap(); showOwn(); };
+    app.querySelector('[data-act="back"]').onclick = () => { clear(); onBack(); };
+    app.querySelectorAll('[data-id]').forEach((b) => { b.onclick = () => { sfx.tap(); openLesson(b.dataset.id === 'full' ? FULL : LESSONS.find((l) => l.id === b.dataset.id)); }; });
+    wireSound();
+    app.scrollTop = 0;
+  }
+
+  // ── 🎨 Khối của em ──
+  function showOwn() {
+    clear();
+    const { cur } = loadOwn();
+    if (cur && stageOf(cur) < 8) { openLesson(own(cur)); return; } // đang giải dở: vào tiếp, muốn tô lại thì bấm 🎨
+    showPaint();
+  }
+  function showPaint() {
+    clear();
+    cleanup = mountOwn(app, { bg: roomBackdrop(), sound: sound(), onBack: showMap, onSolve: (s) => openLesson(own(s)) });
+    wireSound();
+  }
+
+  // ── Một bài ──
+  function openLesson(L, startAt = null) {
+    clear();
+    const saved = load();
+    let idx = startAt ?? (saved.done[L.id] ? 0 : Math.min(saved.step[L.id] || 0, L.steps.length - 1));
+    app.innerHTML = `<div class="rb rb-play"><div class="rb-bg">${roomBackdrop()}</div>
+      <header class="rb-top"><button type="button" class="rb-round" data-act="back" aria-label="Về lộ trình">‹</button><h1>${L.icon} ${L.title}</h1>
+        <span class="rb-dots">${L.steps.length > 1 ? L.steps.map((_, i) => `<i data-dot="${i}"></i>`).join('') : ''}</span>${sound()}</header>
+      <div class="rb-main"><section class="rb-stage"><div class="rb-flag"></div><div class="rb-cube"></div>
+          <button type="button" class="rb-peek" data-act="peek" aria-pressed="false">👀 Mặt sau</button><div class="rb-result" hidden></div></section>
+        <section class="rb-side"><div class="rb-say">${buddy()}<p></p></div><div class="rb-strip"></div>
+          <div class="rb-pad">${PAD.map((m) => `<button type="button" data-m="${m}" aria-label="${moveName(m)}">${moveIcon(m)}<b>${m === 'y' || m === "y'" ? 'Cả khối' : m.replace("'", '’')}</b></button>`).join('')}</div>
+          <div class="rb-acts"><button type="button" data-act="prev">‹ Trước</button><button type="button" data-act="undo">↩ Lùi</button><button type="button" data-act="redo"></button><button type="button" data-act="hint">💡 Gợi ý</button><button type="button" data-act="next">Tiếp ›</button></div>
+        </section></div></div>`;
+    const $ = (q) => app.querySelector(q);
+    const A = (k) => $(`[data-act="${k}"]`);
+    const sayEl = $('.rb-say p'), strip = $('.rb-strip'), flag = $('.rb-flag'), result = $('.rb-result');
+
+    const mine = L.id === 'own';
+    let step = null, cur = SOLVED, run = 0, dead = false, finished = false;
+    let track = null, follow = false;                // dãy bước đang theo (bài mẫu hoặc gợi ý)
+    let cp = null, since = [], past = [];             // mốc an toàn gần nhất, các bước từ mốc, mọi bước (để lùi)
+    let round = 0, hinted = false, t0 = 0, clock = 0, tapped = null;
+    const view = createCubeView($('.rb-cube'), { state: cur, onMove: (m) => (m ? push(m) : tell('Hàng giữa đứng yên. Em kéo hàng hoặc cột ở ngoài cùng.')), onTap });
+    const show = (on, ...keys) => keys.forEach((k) => { A(k).style.visibility = on ? 'visible' : 'hidden'; });
+    const tell = (text, voice = text) => { sayEl.textContent = text; say(voice); };
+    const setCube = (s) => { cur = s; view.setState(s); };
+
+    // Hàng đợi bước xoay: bé bấm nhanh vẫn chạy đủ, từng bước một.
+    let queue = [], pumping = false;
+    function push(m) { if (!finished && queue.length < 12) { queue.push(m); pump(); } }
+    async function pump() {
+      if (pumping) return;
+      pumping = true;
+      while (queue.length && !dead) {
+        const m = queue.shift(), r = run;
+        sfx.swish();
+        const nx = apply(cur, m);
+        await view.turn(m, nx, queue.length ? 170 : 300);
+        if (dead) return;
+        if (r !== run) { view.setState(cur); continue; }
+        cur = nx;
+        await after(m, r);
+      }
+      pumping = false;
+    }
+    /** Máy tự xoay một dãy (xem mẫu, lùi lại). */
+    async function play(moves, ms, onEach) {
+      const r = run;
+      pumping = true; queue = [];
+      for (let i = 0; i < moves.length; i++) {
+        onEach?.(i);
+        const nx = apply(cur, moves[i]);
+        await view.turn(moves[i], nx, ms);
+        if (dead) return false;
+        if (r !== run) { pumping = false; view.setState(cur); return false; }
+        cur = nx;
+      }
+      pumping = false;
+      return true;
+    }
+
+    // ── dải công thức ──
+    function drawStrip() {
+      if (!track) { strip.innerHTML = ''; return; }
+      const blind = follow && step.blind, n = track.tokens.length, now = Math.min(track.i, n - 1);
+      const page = Math.floor(now / PAGE), pages = Math.ceil(n / PAGE);
+      strip.innerHTML = `<div class="rb-chips">${track.tokens.slice(page * PAGE, (page + 1) * PAGE).map((m, k) => {
+        const i = page * PAGE + k, c = i < track.i ? 'is-past' : i === track.i ? 'is-now' : '';
+        return `<span class="rb-chip ${c}${track.pre && i === track.pre ? ' is-start' : ''}">${m[0] === 'y' ? '↻' : m[0]}${m[1] ? `<sup>${m[1] === '2' ? '2' : '’'}</sup>` : ''}</span>`;
+      }).join('')}</div><div class="rb-now">${track.done ? 'Xong!' : blind ? 'Đọc kí hiệu rồi xoay' : `<b>${moveName(track.next)}</b>${track.tokens[track.i][1] === '2' ? ` (${track.half ? 2 : 1}/2)` : ''}`}${pages > 1 ? `<small>${track.i}/${n} bước</small>` : ''}</div>`;
+      const target = blind ? null : track.next;
+      app.querySelectorAll('.rb-pad button').forEach((b) => b.classList.toggle('is-hot', !!target && b.dataset.m === target));
+      view.setArrow(target);
+      if (mine) { A('next').disabled = track.done; }
+    }
+    function dropTrack() {
+      track = null;
+      view.setArrow(null); view.setGlow(step?.glow || null);
+      app.querySelectorAll('.rb-pad .is-hot').forEach((b) => b.classList.remove('is-hot'));
+      drawStrip();
+      if (mine) A('next').disabled = true;
+      if (step?.practice != null) idleStrip();
+    }
+    function idleStrip() {
+      const st = STAGES[Math.min(cp.stage, 7)];
+      strip.innerHTML = `<div class="rb-goal"><span>${st.icon}</span><b>${st.title}</b></div>`;
+    }
+    function drawFlag() {
+      if (step.practice === 'full' || mine) flag.innerHTML = STAGES.map((s, i) => `<i class="${i < cp.stage ? 'is-done' : i === cp.stage ? 'is-now' : ''}" title="${s.title}">${s.icon}</i>`).join('') + (mine ? '' : '<b class="rb-clock">0:00</b>');
+      else flag.innerHTML = step.rounds ? `<b>Khối ${Math.min(round + 1, step.rounds)}/${step.rounds}</b>` : '';
+    }
+
+    // ── sau mỗi bước của bé ──
+    async function after(m, r) {
+      if (follow && track) {
+        const h = track.half;
+        if (!track.feed(m)) {
+          queue = [];
+          sfx.boing();
+          tell(step.blind ? 'Chưa đúng kí hiệu này. Em nhìn lại chữ đang sáng.' : `Chưa đúng. Bước này là: ${moveName(track.next)}.`);
+          await play(invert(m), 260);
+          return;
+        }
+        if (!h || track.i) drawStrip();
+        if (track.done) { sfx.ding(); follow = false; view.setArrow(null); canNext('Đúng rồi!'); }
+        return;
+      }
+      if (step.practice == null) return;
+      past.push({ m, cp, since: [...since] });
+      const st = stageOf(cur), goal = step.practice === 'full' || mine ? 8 : step.practice + 1;
+      const up = st > cp.stage;
+      if (st >= cp.stage) { cp = { state: cur, stage: st }; since = []; } else if (since.length && since[since.length - 1] === invert(m)[0]) since.pop(); else since.push(m);
+      if (mine) { afterOwn(m, st, up); return; }
+      if (track) {
+        if (!track.feed(m)) { dropTrack(); tell('Bước này khác gợi ý. Em cứ làm tiếp, hoặc bấm 💡 để chỉ lại.'); }
+        else if (track.done) { sfx.ding(); dropTrack(); if (st < goal) tell('Xong một việc. Em tìm việc tiếp theo.'); }
+        else drawStrip();
+      }
+      if (st >= goal) { roundDone(); return; }
+      if (up) {
+        if (track) dropTrack();
+        sfx.ding(); drawFlag(); idleStrip();
+        tell(`Xong ${STAGES[st - 1].title}! Tiếp theo: ${STAGES[st].title}.`);
+      }
+    }
+
+    // Khối của em: lúc nào cũng có sẵn bước tiếp theo trên màn hình.
+    function afterOwn(m, st, up) {
+      saveOwn({ cur });
+      if (st >= 8) { roundDone(); return; }
+      const ok = !!track?.feed(m);
+      if (up) { sfx.ding(); drawFlag(); }
+      if (ok && !track.done) { drawStrip(); return; }
+      planOwn(up ? `Xong ${STAGES[st - 1].title}! ` : '');
+    }
+    /** Chỉ việc tiếp theo từ đúng trạng thái khối thật đang có. */
+    function planOwn(lead = '') {
+      let plan = nextStep(cp.state), { t, rest } = locate(plan, since);
+      if (rest.length > 8) { // lệch quá xa: tính lại từ chính khối đang có
+        cp = { state: cur, stage: stageOf(cur) }; since = [];
+        plan = nextStep(cur); t = tracker(plan.moves, plan.pre);
+        drawFlag();
+      } else if (rest.length) {
+        plan = { focus: plan.focus, text: rest.length > 1 ? 'Các bước vừa rồi khác lời chỉ. Em xoay ngược lại theo mũi tên.' : 'Bước vừa rồi khác lời chỉ. Em xoay ngược lại theo mũi tên.' };
+        t = tracker(invert(rest));
+      }
+      track = t;
+      view.setGlow(plan.focus);
+      drawStrip();
+      tell(lead + plan.text);
+    }
+
+    async function hint() {
+      if (finished || pumping || !cp) return;
+      hinted = true;
+      if (track) { say(moveName(track.next)); return; }
+      const plan = nextStep(cp.state);
+      let { t, keep, rest } = locate(plan, since), lead = '';
+      if (rest.length) {
+        // Có bước lệch khỏi công thức: khối tự xoay ngược phần lệch rồi chỉ tiếp.
+        lead = 'Có bước chưa đúng công thức, mình xoay ngược lại. ';
+        if (rest.length <= 16) { if (!(await play(invert(rest), 150))) return; since = keep; } else { setCube(cp.state); since = []; t = tracker(plan.moves, plan.pre); }
+        past = [];
+      }
+      track = t;
+      view.setGlow(plan.focus);
+      drawStrip();
+      tell(lead + plan.text);
+    }
+
+    function onTap(pc) {
+      if (!step?.tap || finished) return;
+      if (pc.kind !== step.tap.kind) { sfx.boing(); tell(`Đây là ${KIND[pc.kind]}, có ${pc.faces.length} màu. Em tìm ${KIND[step.tap.kind]}.`); return; }
+      if (tapped.has(pc)) return;
+      tapped.add(pc);
+      sfx.pop(tapped.size);
+      view.setDim((p) => tapped.has(p));
+      drawTap();
+      if (tapped.size >= step.tap.n) canNext('Đúng rồi!');
+    }
+    const drawTap = () => { strip.innerHTML = `<div class="rb-goal"><span>${'🟣'.repeat(tapped.size)}${'⚪'.repeat(step.tap.n - tapped.size)}</span></div>`; };
+
+    function canNext(praise) {
+      A('next').disabled = false;
+      A('next').classList.add('is-hot');
+      if (praise) tell(praise);
+    }
+    async function demo() {
+      const r = run, ms = 560;
+      setCube(apply(SOLVED, step.from || ''));
+      const tk = parse(step.demo);
+      if (step.demoText) { track = tracker(tk); }
+      const ok = await play(tk, ms, (i) => { if (track) { drawStrip(); track.feed(tk[i][1] === '2' ? tk[i][0] : tk[i]); if (tk[i][1] === '2') track.feed(tk[i][0]); } });
+      if (ok && r === run) { if (track) drawStrip(); app.querySelectorAll('.rb-pad .is-hot').forEach((b) => b.classList.remove('is-hot')); view.setArrow(null); }
+    }
+
+    // ── mở một bước ──
+    function openStep(i) {
+      idx = i; run++; queue = []; step = L.steps[i];
+      follow = false; track = null; finished = false; round = 0; cp = null; tapped = new Set();
+      clearInterval(clock);
+      result.hidden = true;
+      saveStep(L.id, i);
+      const reach = load().done[L.id] ? L.steps.length : load().step[L.id] || 0;
+      app.querySelectorAll('[data-dot]').forEach((d, k) => { d.className = k === i ? 'is-now' : k < i ? 'is-past' : k <= reach ? 'is-open' : ''; d.onclick = () => { if (k <= reach) openStep(k); }; });
+      view.setArrow(null); view.setDim(step.dim || null); view.setGlow(step.glow || null);
+      show(i > 0, 'prev'); show(false, 'undo', 'redo', 'hint'); show(true, 'next');
+      A('next').disabled = false; A('next').classList.remove('is-hot');
+      A('next').textContent = i === L.steps.length - 1 ? 'Xong ›' : 'Tiếp ›';
+      strip.innerHTML = ''; drawFlag0();
+      app.querySelectorAll('.rb-pad .is-hot').forEach((b) => b.classList.remove('is-hot'));
+      tell(step.say, step.voice || step.say);
+      if (mine) { startOwn(); return; }
+      if (step.practice != null) { newRound(); return; }
+      setCube(apply(SOLVED, step.from || ''));
+      if (step.demo) {
+        show(true, 'redo'); A('redo').textContent = '▶ Xem lại';
+        const r = run; setTimeout(() => { if (r === run && !dead) demo(); }, 900);
+      } else if (step.follow) {
+        follow = true;
+        track = tracker(Array(step.times || 1).fill(parse(step.follow)).flat());
+        drawStrip();
+        show(true, 'redo'); A('redo').textContent = '↺ Làm lại';
+        A('next').disabled = true;
+      } else if (step.tap) { drawTap(); A('next').disabled = true; }
+      else if (step.ask) {
+        A('next').disabled = true;
+        strip.innerHTML = `<div class="rb-opts">${step.ask.opts.map((o, k) => `<button type="button" data-k="${k}">${o}</button>`).join('')}</div>`;
+        strip.querySelectorAll('button').forEach((b) => {
+          b.onclick = () => {
+            const right = Number(b.dataset.k) === step.ask.a;
+            strip.querySelectorAll('button').forEach((x) => { x.disabled = true; x.classList.toggle('is-right', Number(x.dataset.k) === step.ask.a); });
+            if (right) sfx.ding(); else { b.classList.add('is-wrong'); sfx.boing(); }
+            canNext(); tell(`${right ? 'Đúng rồi!' : 'Chưa đúng.'} ${step.ask.why}`);
+          };
+        });
+      }
+    }
+    const drawFlag0 = () => { flag.innerHTML = ''; };
+
+    function startOwn() {
+      setCube(L.start); since = []; past = []; hinted = true;
+      cp = { state: cur, stage: stageOf(cur) };
+      drawFlag();
+      show(true, 'undo', 'redo'); A('redo').textContent = '🎨 Tô lại'; A('next').textContent = 'Đã xoay ›';
+      planOwn('So hình với khối thật. Xoay khối thật một bước rồi bấm Đã xoay. ');
+    }
+    function newRound() {
+      run++; queue = []; finished = false; hinted = false; result.hidden = true; past = []; since = [];
+      const full = step.practice === 'full';
+      setCube(practiceState(full ? 0 : step.practice));
+      cp = { state: cur, stage: full ? 0 : step.practice };
+      dropTrack(); drawFlag();
+      show(false, 'next'); show(true, 'undo', 'redo', 'hint'); A('redo').textContent = '🔀 Khối khác';
+      clearInterval(clock);
+      if (full) {
+        t0 = Date.now();
+        clock = setInterval(() => { const c = flag.querySelector('.rb-clock'); if (c && !finished) c.textContent = mmss(Math.floor((Date.now() - t0) / 1000)); }, 500);
+      }
+    }
+    function card(title, sub, buttons) {
+      result.innerHTML = `<h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}<div>${buttons.map((b, i) => `<button type="button" data-b="${i}">${b[0]}</button>`).join('')}</div>`;
+      result.querySelectorAll('button').forEach((b) => { b.onclick = () => { sfx.tap(); buttons[Number(b.dataset.b)][1](); }; });
+      result.hidden = false;
+    }
+    function roundDone() {
+      finished = true; queue = []; round++;
+      if (track) dropTrack();
+      drawFlag();
+      show(false, 'undo', 'redo', 'hint');
+      if (mine) {
+        show(false, 'next'); saveOwn({ cur: null, paint: '' });
+        rain(); sfx.fanfare(); award();
+        tell('Khối thật của em đã đủ màu! Giỏi quá!');
+        card('🎉 Khối của em xong rồi!', '', [['Lộ trình', showMap], ['🎨 Khối mới', showPaint]]);
+        return;
+      }
+      if (step.practice === 'full') {
+        clearInterval(clock);
+        const s = Math.max(1, Math.round((Date.now() - t0) / 1000)), { best, isBest } = addSolve(s, hinted);
+        flag.querySelector('.rb-clock').textContent = mmss(s);
+        rain(); sfx.fanfare(); award();
+        tell('Em đã giải cả khối Rubik!');
+        card('🏆 Giải xong cả khối!', `Thời gian ${mmss(s)}${hinted ? ', có dùng gợi ý' : isBest ? ', kỉ lục mới!' : ''}${best != null && !isBest ? `. Nhanh nhất ${mmss(best)}` : ''}`, [['Lộ trình', showMap], ['🔀 Khối mới', () => { round = 0; newRound(); }]]);
+        return;
+      }
+      if (round < step.rounds) {
+        sfx.ding(); tell('Giỏi lắm! Thử thêm một khối nữa.');
+        card(`✓ Xong khối ${round}/${step.rounds}`, hinted ? 'Khối sau em thử ít bấm gợi ý hơn.' : 'Em tự làm không cần gợi ý!', [['Khối tiếp ›', newRound]]);
+      } else lessonDone();
+    }
+    const award = () => { if (markDone(L.id)) awardFixedStars(`rubik${grade}:${L.id}`, L.stars); };
+    function lessonDone() {
+      finished = true;
+      rain(); sfx.fanfare(); award();
+      const nx = LESSONS[LESSONS.indexOf(L) + 1];
+      tell(nx ? `Xong bài ${L.title}! Bài tiếp theo: ${nx.title}.` : 'Em học xong hết các bài rồi! Giờ thử giải cả khối.');
+      card(`🎉 Xong bài ${L.title}`, nx ? `Tiếp theo: ${nx.icon} ${nx.title}` : 'Tiếp theo: 🏆 Giải cả khối', [['Lộ trình', showMap], ['Học tiếp ›', () => openLesson(nx || FULL)]]);
+    }
+
+    app.querySelectorAll('.rb-pad button').forEach((b) => { b.onclick = () => push(b.dataset.m); });
+    A('back').onclick = showMap;
+    A('prev').onclick = () => { sfx.tap(); openStep(idx - 1); };
+    A('next').onclick = () => {
+      sfx.tap();
+      if (finished) return;
+      if (mine) { // một lần bấm = một ô trên dải (U2 xoay luôn hai lần)
+        if (pumping || !track?.next) return;
+        const m = track.next, twice = track.tokens[track.i][1] === '2' && !track.half;
+        push(m); if (twice) push(m);
+        return;
+      }
+ if (idx < L.steps.length - 1) openStep(idx + 1); else lessonDone();
+    };
+    A('hint').onclick = hint;
+    A('redo').onclick = () => { sfx.tap(); if (mine) { let s = cur; while (center(s, 'F') !== 'F') s = apply(s, 'y'); saveOwn({ paint: s }); showPaint(); return; } if (step.practice != null) newRound(); else if (step.demo) { if (!pumping) demo(); } else openStep(idx); };
+    A('undo').onclick = async () => {
+      if (finished || pumping || !past.length) return;
+      const p = past.pop();
+      if (track) dropTrack();
+      if (!(await play(invert(p.m), 200))) return;
+      ({ cp, since } = p); // về đúng mốc của lúc trước khi xoay
+      if (mine) { saveOwn({ cur }); drawFlag(); planOwn('Hình lùi một bước. Xoay khối thật về giống hình. '); return; }
+      drawFlag(); idleStrip();
+    };
+    A('peek').onclick = () => { const on = A('peek').getAttribute('aria-pressed') !== 'true'; A('peek').setAttribute('aria-pressed', String(on)); A('peek').textContent = on ? '👀 Mặt trước' : '👀 Mặt sau'; view.setPeek(on).then(() => { if (track && !dead) drawStrip(); }); };
+    const onKey = (e) => { const k = e.key.toUpperCase(); if (e.ctrlKey || e.altKey || e.metaKey || !'RLUDFBY'.includes(k) || k.length !== 1) return; push((k === 'Y' ? 'y' : k) + (e.shiftKey ? "'" : '')); };
+    window.addEventListener('keydown', onKey);
+    wireSound();
+    cleanup = () => { dead = true; run++; clearInterval(clock); window.removeEventListener('keydown', onKey); view.dispose(); };
+    if (import.meta.env.DEV) window.__rubik = { push, hint, openStep, state: () => cur, plan: () => nextStep(cp.state), cp: () => cp, since: () => since, track: () => track, busy: () => pumping, finished: () => finished, setCube: (s) => { setCube(s); cp = { state: s, stage: stageOf(s) }; since = []; past = []; } };
+    openStep(idx);
+  }
+
+  if (import.meta.env.DEV) window.__rubikOpen = (id, step) => openLesson(id === 'full' ? FULL : LESSONS.find((l) => l.id === id), step);
+  showMap();
+  return clear;
+}

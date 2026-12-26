@@ -19,6 +19,10 @@ export const MEMORY_ISLAND = import.meta.env.DEV;
 // Đã phát hành 2026-10-11. Muốn tạm ẩn lại trên production: đổi thành import.meta.env.DEV.
 export const GRADE4_GAMES = true;
 
+// 🧊 Tập xoay Rubik 3×3 (docs/rubik/thiet-ke.md): một thẻ chung lớp 1–5 ở tab Trò chơi.
+// Đã phát hành 2026-12-26. Muốn tạm ẩn lại trên production: đổi thành import.meta.env.DEV.
+export const RUBIK = true;
+
 // 🏘️ Phố Kỹ Năng (docs/ky-nang-song/thiet-ke.md): truyện tương tác kỹ năng sống, một thẻ chung cho mọi lớp.
 // Đợt 1 (3 truyện) chỉ hiện ở bản dev; bật production khi chốt: đổi thành true.
 export const LIFE_SKILLS = import.meta.env.DEV;

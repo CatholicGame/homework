@@ -3,7 +3,7 @@
  * Bé chọn lớp trong hồ sơ; trang chủ chỉ hiện card của lớp đó.
  */
 
-import { MEMORY_ISLAND, LIFE_SKILLS } from './features.js';
+import { MEMORY_ISLAND, LIFE_SKILLS, RUBIK } from './features.js';
 
 // Mã lớp của Tiền tiểu học. Không dùng 0: 0 / thiếu nghĩa là "chưa chọn lớp" (hồ sơ, bảng xếp hạng,
 // firestore.rules). Mã này phải khớp với firestore.rules và BOOK_GRADE trong engine/stars.js.
@@ -35,6 +35,9 @@ const DAUTRUONG = { id: 'dautruong-preview', group: 'challenge', live: true, cov
 const DAUTRUONG_EN = { id: 'dautruong-en', group: 'tienganh', cover: '/dautruong/cover-card-en.webp', icon: '🏆', color: '#7C3AED', title: 'Đấu Trường Nhí Tiếng Anh', desc: '4 bạn thi cùng lúc trên sân khấu, cả khán phòng cùng trả lời: nghe, từ vựng, ngữ pháp, đọc hiểu tiếng Anh qua Khởi động, Tăng tốc, Về đích' };
 
 const LIFE = LIFE_SKILLS ? [{ id: 'life-skills', icon: '🏘️', color: '#F97316', title: 'Phố Kỹ Năng', desc: 'Truyện kỹ năng sống: em nhập vai, chọn cách xử lý khi qua đường, đi lạc, ở nhà một mình… và xem chuyện gì xảy ra' }] : [];
+
+// 🧊 Tập xoay Rubik (games/rubik.js): cùng một thẻ cho lớp 1–5.
+const RUBIK_CARD = RUBIK ? [{ id: 'rubik', group: 'challenge', icon: '🧊', color: '#F97316', title: 'Tập xoay Rubik', desc: 'Học giải khối 3×3 từng bước trên khối 3D: 11 bài từ làm quen tới giải cả khối, bí có gợi ý' }] : [];
 
 export const GRADES = [
   {
@@ -68,6 +71,7 @@ export const GRADES = [
       ENGLISH,
       EN_GRAMMAR,
       DAUTRUONG_EN,
+      ...RUBIK_CARD,
       ...LIFE,
     ],
   },
@@ -89,6 +93,7 @@ export const GRADES = [
       ENGLISH,
       EN_GRAMMAR,
       DAUTRUONG_EN,
+      ...RUBIK_CARD,
       ...LIFE,
     ],
   },
@@ -116,6 +121,7 @@ export const GRADES = [
       ENGLISH,
       EN_GRAMMAR,
       DAUTRUONG_EN,
+      ...RUBIK_CARD,
       ...LIFE,
     ],
   },
@@ -136,6 +142,7 @@ export const GRADES = [
       ENGLISH,
       EN_GRAMMAR,
       DAUTRUONG_EN,
+      ...RUBIK_CARD,
       ...LIFE,
     ],
   },
@@ -155,6 +162,7 @@ export const GRADES = [
       ENGLISH,
       EN_GRAMMAR,
       DAUTRUONG_EN,
+      ...RUBIK_CARD,
       ...LIFE,
     ],
   },
