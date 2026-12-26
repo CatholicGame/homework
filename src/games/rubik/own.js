@@ -33,6 +33,7 @@ function keep(s, c) {
   const { list, id } = loadOwn(), old = list.find((x) => x.t === id);
   if (old) { old.s = s; if (c) old.c = c; saveOwn({ list }); return; }
   const same = list.find((x) => x.s === s), t = same?.t || Date.now();
+  if (same && c) same.c = c; // chụp lại ra đúng khối cũ: vẫn giữ màu camera vừa đọc
   saveOwn({ id: t, list: same ? list : [{ t, s, ...(c && { c }) }, ...list].slice(0, KEEP) });
 }
 /** Khối đang mở thành JSON để gửi người khác xem: chữ cái màu từng mặt (từng hàng từ trên xuống), kết quả kiểm, màu camera đọc được. */
