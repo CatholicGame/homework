@@ -35,6 +35,9 @@ export default defineConfig(({ command, mode }) => ({
   resolve: command === 'build'
     ? { alias: [{ find: /^\.\/origImages\.js$/, replacement: fileURLToPath(new URL('./src/engine/origImages.prod.js', import.meta.url)) }] }
     : {},
+  // Chỉ quét thư viện từ app: mặc định Vite quét mọi .html (docs, scripts/.tmp…), một tệp nháp hỏng
+  // là cả lần quét thất bại, three không được đóng gói sẵn và game 3D báo "Không tải được bài tập".
+  optimizeDeps: { entries: ['index.html'] },
   server: {
     port: 5173,
     open: true,
