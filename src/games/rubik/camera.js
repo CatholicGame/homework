@@ -4,19 +4,16 @@
  */
 import { COLORS } from './cube.js';
 import { VIEW, ORDER, CELLS, CENTER, guess, sameShot, plain } from './scan.js';
+import { openCamera, countCameras, reader, isLive } from './eye.js';
 import { createCubeView } from './view3d.js';
 import { say, sfx } from '../preschool/fx.js';
 
 export const canUseCamera = () => !!navigator.mediaDevices?.getUserMedia;
 
-const CROP = 0.8;  // phần hình (theo cạnh ngắn) hiện trong khung; phóng lên để không phải đưa khối sát ống kính
-const AIM = 0.8;   // khung 3×3 so với phần đang hiện (khớp .rb-aim inset 10%)
-const PX = 60;     // mỗi ô khi đọc màu
-const PATCH = 24;  // chỉ đọc giữa ô, tránh viền đen và ô bên cạnh
 /** Chữ cái tên màu tiếng Anh, hiện cạnh chấm màu. */
 export const LETTER = { U: 'Y', D: 'W', F: 'G', B: 'B', R: 'O', L: 'R' };
 const TOP = { F: 'U', R: 'U', B: 'U', L: 'U', U: 'B', D: 'F' };
-const ask = (f) => `Cầm khối giống hình: tâm ${COLORS[f].name} ở giữa, ${COLORS[TOP[f]].name} ở trên. Khít 9 ô thì bấm Chụp.`;
+const ask = (f) => `Cầm khối giống hình: tâm ${COLORS[f].name} ở giữa, ${COLORS[TOP[f]].name} ở trên. Khít 9 ô rồi giữ yên, app tự chụp.`;
 
 /** shots: { mặt: 9 màu } đã chụp trước đó (sửa thẳng vào đây). onDone: đủ 6 mặt. Trả về hàm dọn. */
 export function mountCamera(app, { bg, sound, shots, start, onBack, onPaint, onDone }) {
@@ -36,23 +33,7 @@ export function mountCamera(app, { bg, sound, shots, start, onBack, onPaint, onD
   /** Khối mẫu: ô tâm có sẵn màu, mặt chụp rồi thì hiện màu app đoán. */
   const model = () => { const s = Array(54).fill('.'); ORDER.forEach((f) => { shots[f]?.forEach((v, i) => { s[CELLS[f][i]] = guess(v); }); s[CENTER[f]] = f; }); return s.join(''); };
   const cube = createCubeView($('.rb-guide'), { state: model(), paint: true, guide: true });
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = PX * 3;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  const live = () => stream && video.videoWidth > 0 && video.readyState >= 2;
-
-  /** 9 ô đang nằm trong khung: màu giữa ô và ô đó có lẫn nhiều màu không. */
-  function read() {
-    const side = Math.min(video.videoWidth, video.videoHeight) * CROP * AIM;
-    ctx.drawImage(video, (video.videoWidth - side) / 2, (video.videoHeight - side) / 2, side, side, 0, 0, PX * 3, PX * 3);
-    return Array.from({ length: 9 }, (_, i) => {
-      const o = (PX - PATCH) / 2, d = ctx.getImageData((i % 3) * PX + o, Math.floor(i / 3) * PX + o, PATCH, PATCH).data, ch = [[], [], []];
-      for (let k = 0; k < d.length; k += 4) for (let c = 0; c < 3; c++) ch[c].push(d[k + c]);
-      const mid = ch.map((a) => a.sort((x, y) => x - y)[a.length >> 1]);
-      const mixed = ch.some((a) => a[Math.floor(a.length * 0.8)] - a[Math.floor(a.length * 0.2)] > 45);
-      return { rgb: mid, mixed };
-    });
-  }
+  const live = () => stream && isLive(video), read = reader(video);
 
   function draw() {
     // Camera trước: hình soi gương nên dải trái và phải cũng đổi chỗ.
@@ -81,8 +62,8 @@ export function mountCamera(app, { bg, sound, shots, start, onBack, onPaint, onD
     stop(); draw();
     note.hidden = false; note.textContent = 'Đang mở camera…';
     let got = null, err = null;
-    try { got = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: want }, width: { ideal: 1280 }, height: { ideal: 720 } } }); } catch (e) { err = e; }
-    if (dead || mine !== opening) { got?.getTracks().forEach((t) => t.stop()); return; }
+    try { got = await openCamera(want); } catch (e) { err = e; }
+    if (dead || mine !== opening) { got?.stream.getTracks().forEach((t) => t.stop()); return; }
     opening = 0;
     if (!got) {
       failed = true;
@@ -92,13 +73,12 @@ export function mountCamera(app, { bg, sound, shots, start, onBack, onPaint, onD
       tell(denied ? 'Em nhờ người lớn cho phép dùng camera trong trình duyệt, rồi bấm Bật lại. Hoặc bấm Tô tay.' : 'Máy không mở được camera. Em thử bật lại, hoặc bấm Tô tay.');
       return;
     }
-    stream = got;
-    mirror = got.getVideoTracks()[0].getSettings?.().facingMode !== 'environment'; // webcam máy tính không báo gì: coi như camera trước
-    video.srcObject = got;
+    ({ stream, mirror } = got);
+    video.srcObject = stream;
     video.play().catch(() => { /* autoplay lo */ });
     note.hidden = true;
     if (failed) { failed = false; go(face); } else draw();
-    const cams = (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter((d) => d.kind === 'videoinput').length;
+    const cams = await countCameras();
     if (!dead) A('flip').style.visibility = cams > 1 ? 'visible' : 'hidden';
   }
 
@@ -128,11 +108,25 @@ export function mountCamera(app, { bg, sound, shots, start, onBack, onPaint, onD
     go(next);
   }
 
+  /** Tự chụp khi đúng mặt đang cần nằm khít khung và đứng yên khoảng một giây. Mặt chụp rồi thì chỉ chụp lại khi bé bấm. */
+  let held = null, still = 0;
+  function auto(cells) {
+    const shot = cells.map((c) => c.rgb), mid = guess(shot[4]), side = (f) => f === 'R' || f === 'L'; // đỏ và cam dễ lẫn, có khối đổi bên
+    const good = !shots[face] && !document.hidden && cells.filter((c) => c.mixed).length <= 1 && !plain(shot) && (mid === face || (side(mid) && side(face)));
+    still = good && held && sameShot(held, shot) ? still + 1 : 0;
+    held = good ? shot : null;
+    $('.rb-aim').classList.toggle('is-lock', still > 0);
+    if (still < 5 || ORDER.some((f) => shots[f] && sameShot(shots[f], shot)) || (import.meta.env.DEV && window.__noAuto)) return;
+    still = 0; held = null; snap();
+  }
+
   // Chấm màu app đang nhìn thấy; đồng thời tắt camera nếu màn này bị thay bằng trang khác.
   const timer = setInterval(() => {
     if (!video.isConnected) { dispose(); return; }
     const on = live() && !busy;
-    if (on) read().forEach((c, i) => { const dot = dots[mirror ? i + 2 - 2 * (i % 3) : i], k = guess(c.rgb); dot.style.background = COLORS[k].hex; dot.nextSibling.textContent = LETTER[k]; });
+    const cells = on ? read() : [];
+    if (on) auto(cells);
+    cells.forEach((c, i) => { const dot = dots[mirror ? i + 2 - 2 * (i % 3) : i], k = guess(c.rgb); dot.style.background = COLORS[k].hex; dot.nextSibling.textContent = LETTER[k]; });
     $('.rb-aim').classList.toggle('is-on', !!on);
   }, 200);
   // Điện thoại tắt camera khi rời ứng dụng: quay lại thì mở lại.

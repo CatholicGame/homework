@@ -79,5 +79,7 @@ export function validate(s) {
     const cells = edges.flatMap(cellsOf).filter((c) => s[c] === 'R' || s[c] === 'L');
     return { ok: false, kind: 'van', why: 'doi', cells, fix, msg: 'Có hai ô nhầm màu cho nhau, thường là đỏ với cam. Em so các ô viền hồng, khác thì sửa. Giống cả thì bấm Giống hết rồi.' };
   }
-  return { ok: false, kind: 'van', why: 'khac', cells: [], fix, msg: 'Có ô chưa đúng mà app chưa biết ô nào. Em so cả 6 mặt, khác thì sửa. Giống cả thì bấm Giống hết rồi.' };
+  // Tới đây 20 viên đều có thật, không trùng: màu gần như chắc đúng, chụp lại cũng ra vậy. Nói thẳng số chỗ cần chỉnh.
+  const todo = [tw, flipped, odd].filter(Boolean).length;
+  return { ok: false, kind: 'van', why: 'khac', cells: [], fix, todo, msg: `App đọc đủ 20 viên, không cần chụp lại. Khối có ${todo} chỗ bị lệch nên xoay mãi không xong. Em so nhanh 6 mặt, giống thì bấm Chỉ chỗ lệch.` };
 }

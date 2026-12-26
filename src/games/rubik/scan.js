@@ -20,17 +20,17 @@ export const CENTER = Object.fromEntries(FACES.map((f) => [f, at(...NORMALS[f], 
 // ── màu ──
 const lin = (v) => { const x = v / 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; };
 const cube = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
-function lab([r, g, b]) {
+export function lab([r, g, b]) {
   const [R, G, B] = [lin(r), lin(g), lin(b)];
   const x = cube((0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.9505), y = cube(0.2126 * R + 0.7152 * G + 0.0722 * B), z = cube((0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.089);
   return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
 }
 /** Độ sáng chỉ tính một phần: cùng một màu nhưng mặt này chụp tối hơn mặt kia. */
-const dist = (p, q) => Math.hypot((p[0] - q[0]) * 0.4, p[1] - q[1], p[2] - q[2]);
-const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
+export const dist = (p, q) => Math.hypot((p[0] - q[0]) * 0.4, p[1] - q[1], p[2] - q[2]);
+export const median = (a) => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
 const middle = (list) => [0, 1, 2].map((k) => median(list.map((v) => v[k])));
 /** Màu thường gặp trên khối thật khi chụp trong nhà. */
-const USUAL = Object.fromEntries(Object.entries({ U: [215, 200, 50], D: [205, 205, 205], F: [30, 150, 70], B: [30, 75, 170], R: [235, 110, 40], L: [180, 35, 40] }).map(([c, v]) => [c, lab(v)]));
+export const USUAL = Object.fromEntries(Object.entries({ U: [215, 200, 50], D: [205, 205, 205], F: [30, 150, 70], B: [30, 75, 170], R: [235, 110, 40], L: [180, 35, 40] }).map(([c, v]) => [c, lab(v)]));
 
 /** Đoán nhanh màu một ô để hiện chấm trên camera. */
 export const guess = (rgb) => { const p = lab(rgb); return FACES.reduce((a, c) => (dist(p, USUAL[c]) < dist(p, USUAL[a]) ? c : a), 'U'); };

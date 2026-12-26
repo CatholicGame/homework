@@ -7,12 +7,15 @@
  */
 import '../styles/preschool.css'; // pháo giấy (fx.js rain)
 import '../styles/rubik.css';
-import { SOLVED, apply, scramble, invert, parse, center } from './rubik/cube.js';
+import { SOLVED, apply, scramble, invert, parse, quarters, center } from './rubik/cube.js';
 import { STAGES, stageOf, daisyCount, nextStep, solve, stepsLeft } from './rubik/solver.js';
 import { createCubeView } from './rubik/view3d.js';
 import { LESSONS, PARTS, moveName } from './rubik/lessons.js';
 import { load, saveStep, markDone, addSolve, bestTime, mmss } from './rubik/store.js';
 import { mountOwn, loadOwn, saveOwn, sure } from './rubik/own.js';
+import { mountWatch } from './rubik/watch.js';
+import { mountLive } from './rubik/live.js';
+import { canUseCamera } from './rubik/camera.js';
 import { roomBackdrop, buddy, moveIcon } from './rubik/art.js';
 import { awardFixedStars } from '../engine/stars.js';
 import { getProfileGrade } from '../engine/profile.js';
@@ -54,6 +57,28 @@ function locate(plan, since) {
   return { t, keep: since.slice(0, k), rest: since.slice(k) };
 }
 
+/** ⚡ Dãy giải nhanh của một khối (fast.js), tính ở luồng riêng; nhớ khối vừa hỏi. */
+let worker = null, asked = { state: '', job: null }, askId = 0;
+function quick(state) {
+  if (asked.state === state) return asked.job;
+  const here = () => import('./rubik/fast.js').then((m) => m.solveFast(state)); // máy không có Worker
+  const job = new Promise((done) => {
+    try {
+      worker ||= new Worker(new URL('./rubik/fastWorker.js', import.meta.url), { type: 'module' });
+      const id = ++askId, w = worker;
+      const got = (e) => { if (e.data.id !== id) return; off(); done(e.data.moves); };
+      const bad = () => { off(); worker = null; done(here()); };
+      const off = () => { w.removeEventListener('message', got); w.removeEventListener('error', bad); };
+      w.addEventListener('message', got); w.addEventListener('error', bad);
+      w.postMessage({ id, state });
+    } catch { done(here()); }
+  }).catch(() => null);
+  asked = { state, job };
+  return job;
+}
+/** Tên bước nhìn trong gương (camera trước): trái phải đổi chỗ. */
+const mirrored = (t) => t.replace(/trái|phải/gi, (w) => ({ trái: 'phải', phải: 'trái', Trái: 'Phải', Phải: 'Trái' }[w]));
+
 /** Khối trộn đã làm xong đúng `k` chặng, tâm xanh lá trước mặt. */
 function practiceState(k) {
   for (;;) {
@@ -80,7 +105,7 @@ export function render(app, onBack) {
       <div class="rb-parts">${PARTS.map((p, i) => `<section class="rb-part"><h2>${i + 1}. ${p}</h2>${LESSONS.filter((l) => l.part === i).map((l) => `
         <button type="button" class="rb-lesson${d.done[l.id] ? ' is-done' : ''}${l === next ? ' is-next' : ''}" data-id="${l.id}"><span class="rb-ic">${l.icon}</span><span class="rb-lt"><b>${l.title}</b><small>${l.sub}</small></span><span class="rb-mark">${d.done[l.id] ? '✓' : l === next ? '▶' : ''}</span></button>`).join('')}</section>`).join('')}</div>
       <div class="rb-bottom"><button type="button" class="rb-full" data-id="full"><span class="rb-ic">🏆</span><span class="rb-lt"><b>Giải cả khối</b><small>${n ? `Đã giải ${n} lần${best != null ? `, nhanh nhất ${mmss(best)}` : ''}` : 'Khối trộn ngẫu nhiên, có gợi ý từng bước'}</small></span><span class="rb-mark">▶</span></button>
-        <button type="button" class="rb-full rb-mine" data-own><span class="rb-ic">🎨</span><span class="rb-lt"><b>Khối của em</b><small>Chụp khối thật, app chỉ từng bước để giải</small></span><span class="rb-mark">▶</span></button></div></div>`;
+        <button type="button" class="rb-full rb-mine" data-own><span class="rb-ic">🎥</span><span class="rb-lt"><b>Giải khối của em</b><small>Đưa khối thật trước camera, app chỉ em xoay từng bước</small></span><span class="rb-mark">▶</span></button></div></div>`;
     app.querySelector('[data-own]').onclick = () => { sfx.tap(); showPaint(); };
     app.querySelector('[data-act="back"]').onclick = () => { clear(); onBack(); };
     app.querySelectorAll('[data-id]').forEach((b) => { b.onclick = () => { sfx.tap(); openLesson(b.dataset.id === 'full' ? FULL : LESSONS.find((l) => l.id === b.dataset.id)); }; });
@@ -94,15 +119,26 @@ export function render(app, onBack) {
     cleanup = mountOwn(app, { bg: roomBackdrop(), sound: sound(), wire: wireSound, edit, onBack: showMap, onSolve: (s) => openLesson(own(s)), onResume: (s) => openLesson(own(s)) });
   }
 
+  /** 📖 Xem và hiểu: chạy lời giải từng chặng của khối `state` kèm giải thích. */
+  function showWatch(state, onBack) {
+    clear();
+    cleanup = mountWatch(app, {
+      bg: roomBackdrop(), sound: sound(), state, onBack,
+      onPractice(k) { const L = LESSONS.find((l) => l.steps.some((x) => x.practice === k)); openLesson(L, L.steps.findIndex((x) => x.practice === k)); },
+      onTry: () => openLesson(FULL),
+    });
+    wireSound();
+  }
+
   // ── Một bài ──
   function openLesson(L, startAt = null) {
     clear();
     const saved = load();
     let idx = startAt ?? (saved.done[L.id] ? 0 : Math.min(saved.step[L.id] || 0, L.steps.length - 1));
     app.innerHTML = `<div class="rb rb-play"><div class="rb-bg">${roomBackdrop()}</div>
-      <header class="rb-top"><button type="button" class="rb-round" data-act="back" aria-label="Về lộ trình">‹</button><h1>${L.icon} ${L.title}</h1>${L.id === 'own' ? '<b class="rb-count rb-total"></b>' : ''}
+      <header class="rb-top"><button type="button" class="rb-round" data-act="back" aria-label="Về lộ trình">‹</button><h1>${L.icon} ${L.title}</h1>${L.id === 'own' ? '<button type="button" class="rb-count rb-total" aria-label="Đổi cách giải"></button>' : ''}
         <span class="rb-dots">${L.steps.length > 1 ? L.steps.map((_, i) => `<i data-dot="${i}"></i>`).join('') : ''}</span>${sound()}</header>
-      <div class="rb-main"><section class="rb-stage"><div class="rb-flag"></div><div class="rb-cube"></div>
+      <div class="rb-main"><section class="rb-stage"><div class="rb-flag"></div><div class="rb-cube"></div>${L.id === 'own' ? '<div class="rb-face rb-live"></div>' : ''}
           <button type="button" class="rb-peek" data-act="peek" aria-pressed="false">👀 Mặt sau</button><div class="rb-result" hidden></div></section>
         <section class="rb-side"><div class="rb-say">${buddy()}<p></p></div><div class="rb-strip"></div>
           <div class="rb-pad">${PAD.map((m) => `<button type="button" data-m="${m}" aria-label="${moveName(m)}">${moveIcon(m)}<b>${m === 'y' || m === "y'" ? 'Cả khối' : m.replace("'", '’')}</b></button>`).join('')}</div>
@@ -116,6 +152,9 @@ export function render(app, onBack) {
     let made = 0, later = 0;                          // khối của em: số bước đã xoay, số bước sau dãy đang chỉ
     const left = () => (track ? track.tokens.length - track.i : 0) + later;
     const drawTotal = () => { const all = made + left(); $('.rb-total').textContent = `Bước ${Math.min(made + 1, all)}/${all}`; };
+    let way = null, fast = null, choosing = false, live = null, mirror = false; // khối của em: cách giải, dãy giải nhanh tính từ cp, đang chọn cách, camera
+    const persist = () => saveOwn({ cur, n: made, way, fast: fast && { from: cp.state, moves: fast, since } });
+    const planNow = () => (fast ? { moves: fast, pre: 0, focus: null, text: '' } : nextStep(cp.state));
     let step = null, cur = SOLVED, run = 0, dead = false, finished = false;
     let track = null, follow = false;                // dãy bước đang theo (bài mẫu hoặc gợi ý)
     let cp = null, since = [], past = [];             // mốc an toàn gần nhất, các bước từ mốc, mọi bước (để lùi)
@@ -127,7 +166,7 @@ export function render(app, onBack) {
 
     // Hàng đợi bước xoay: bé bấm nhanh vẫn chạy đủ, từng bước một.
     let queue = [], pumping = false;
-    function push(m) { if (!finished && queue.length < 12) { queue.push(m); pump(); } }
+    function push(m) { if (!finished && !choosing && queue.length < 12) { queue.push(m); pump(); } }
     async function pump() {
       if (pumping) return;
       pumping = true;
@@ -169,6 +208,13 @@ export function render(app, onBack) {
         return `<span class="rb-chip ${c}${track.pre && i === track.pre ? ' is-start' : ''}">${m[0] === 'y' ? '↻' : m[0]}${m[1] ? `<sup>${m[1] === '2' ? '2' : '’'}</sup>` : ''}</span>`;
       }).join('')}</div><div class="rb-now">${track.done ? 'Xong!' : blind ? 'Đọc kí hiệu rồi xoay' : `<b>${moveName(track.next)}</b>${track.tokens[track.i][1] === '2' ? ` (${track.half ? 2 : 1}/2)` : ''}`}${pages > 1 ? `<small>${track.i}/${n} bước</small>` : ''}</div>`;
       const target = blind ? null : track.next;
+      if (live) { // camera: chữ to, không kí hiệu; nhìn trong gương thì trái phải đổi chỗ
+        const todo = track.tokens.slice(track.i).flatMap((m, k) => (m[1] !== '2' ? [m] : k === 0 && track.half ? [track.next] : [m[0], m[0]]));
+        const text = target ? (mirror ? mirrored(moveName(target)) : moveName(target)) : 'Xong!', two = track.tokens[track.i]?.[1] === '2';
+        strip.innerHTML = `<div class="rb-big"><b>${text}</b>${two ? `<small>${track.half ? 2 : 1}/2</small>` : ''}</div>`;
+        if (target && live.ready) say(two && track.half ? 'Thêm một lần nữa' : two ? `${text}, hai lần` : text);
+        live.expect(cur, todo);
+      }
       app.querySelectorAll('.rb-pad button').forEach((b) => b.classList.toggle('is-hot', !!target && b.dataset.m === target));
       view.setArrow(target);
       if (mine) { A('next').disabled = track.done; }
@@ -186,7 +232,7 @@ export function render(app, onBack) {
       strip.innerHTML = `<div class="rb-goal"><span>${st.icon}</span><b>${st.title}</b></div>`;
     }
     function drawFlag() {
-      if (step.practice === 'full' || mine) flag.innerHTML = STAGES.map((s, i) => `<i class="${i < cp.stage ? 'is-done' : i === cp.stage ? 'is-now' : ''}" title="${s.title}">${s.icon}</i>`).join('') + (mine ? '' : '<b class="rb-clock">0:00</b>');
+      if (fast) flag.innerHTML = ''; else if (step.practice === 'full' || mine) flag.innerHTML = STAGES.map((s, i) => `<i class="${i < cp.stage ? 'is-done' : i === cp.stage ? 'is-now' : ''}" title="${s.title}">${s.icon}</i>`).join('') + (mine ? '' : '<b class="rb-clock">0:00</b>');
       else flag.innerHTML = step.rounds ? `<b>Khối ${Math.min(round + 1, step.rounds)}/${step.rounds}</b>` : '';
     }
 
@@ -206,10 +252,10 @@ export function render(app, onBack) {
         return;
       }
       if (step.practice == null) return;
-      past.push({ m, cp, since: [...since], made });
+      past.push({ m, cp, since: [...since], made, fast });
       const st = stageOf(cur), goal = step.practice === 'full' || mine ? 8 : step.practice + 1;
-      const up = st > cp.stage;
-      if (st >= cp.stage) { cp = { state: cur, stage: st }; since = []; } else if (since.length && since[since.length - 1] === invert(m)[0]) since.pop(); else since.push(m);
+      const up = !fast && st > cp.stage;
+      if (!fast && st >= cp.stage) { cp = { state: cur, stage: st }; since = []; } else if (since.length && since[since.length - 1] === invert(m)[0]) since.pop(); else since.push(m);
       if (mine) { afterOwn(m, st, up); return; }
       if (track) {
         if (!track.feed(m)) { dropTrack(); tell('Bước này khác gợi ý. Em cứ làm tiếp, hoặc bấm 💡 để chỉ lại.'); }
@@ -228,7 +274,7 @@ export function render(app, onBack) {
     function afterOwn(m, st, up) {
       const i0 = track?.i, ok = !!track?.feed(m);
       if (!ok || track.i > i0) made++; // U2 xoay nửa chừng chưa tính
-      saveOwn({ cur, n: made });
+      persist();
       if (st >= 8) { later = 0; roundDone(); return; }
       if (up) { sfx.ding(); drawFlag(); }
       if (ok && !track.done) { drawStrip(); drawTotal(); return; }
@@ -236,8 +282,9 @@ export function render(app, onBack) {
     }
     /** Chỉ việc tiếp theo từ đúng trạng thái khối thật đang có. */
     function planOwn(lead = '') {
-      let plan = nextStep(cp.state), { t, rest } = locate(plan, since);
-      later = stepsLeft(cp.state) - (rest.length ? t.i : plan.moves.length);
+      let plan = planNow(), { t, rest } = locate(plan, since);
+      if (fast && rest.length > 8) { goFast(way); return; }
+      later = (fast ? fast.length : stepsLeft(cp.state)) - (rest.length ? t.i : plan.moves.length);
       if (rest.length > 8) { // lệch quá xa: tính lại từ chính khối đang có
         cp = { state: cur, stage: stageOf(cur) }; since = [];
         plan = nextStep(cur); t = tracker(plan.moves, plan.pre);
@@ -250,7 +297,64 @@ export function render(app, onBack) {
       track = t;
       view.setGlow(plan.focus);
       drawStrip(); drawTotal();
-      tell((typeof lead === 'function' ? lead(left()) : lead) + plan.text);
+      const text = (typeof lead === 'function' ? lead(left()) : lead) + plan.text;
+      if (text) tell(text); else if (!live || live.ready) sayEl.textContent = live ? 'Em xoay tiếp theo mũi tên, giữ mặt trước nhìn vào camera.' : 'Em xoay tiếp theo mũi tên rồi bấm Đã xoay.';
+    }
+    /** Chọn cách giải: mở ở khối mới, hoặc khi chạm vào số bước. */
+    function choose() {
+      if (finished || pumping) return;
+      choosing = true;
+      const cam = canUseCamera(), slow = made + stepsLeft(cur), mark = (w) => (way === w ? ' is-on' : '');
+      result.innerHTML = `<h2>Em muốn giải cách nào?</h2><div>
+        <button type="button" data-w="live" class="${mark('live')}"${cam ? '' : ' disabled'}><b>🎥 Camera nhìn em xoay</b><small data-n>${cam ? '… bước' : 'chưa có camera'}</small></button>
+        <button type="button" data-w="fast" class="${mark('fast')}"><b>⚡ Giải nhanh</b><small data-n>… bước</small></button>
+        <button type="button" data-w="slow" class="${mark('slow')}"><b>🎓 Học từng chặng</b><small>${slow - made} bước</small></button>
+        <button type="button" data-w="watch"><b>📖 Xem và hiểu vì sao</b><small>app chạy mẫu</small></button></div>`;
+      result.classList.add('rb-ways'); result.hidden = false;
+      result.querySelectorAll('[data-w]').forEach((b) => { b.onclick = () => { sfx.tap(); if (b.dataset.w === 'watch') showWatch(cur, () => openLesson(own(cur))); else if (b.dataset.w === 'slow') goSlow(); else goFast(b.dataset.w); }; });
+      quick(cur).then((ms) => { if (!dead && choosing) result.querySelectorAll(':is([data-w=live], [data-w=fast]):not(:disabled) [data-n]').forEach((e) => { e.textContent = ms ? `${ms.length} bước` : 'chưa tìm được'; if (!ms) e.parentElement.disabled = true; }); });
+      if (!track) strip.innerHTML = '<div class="rb-goal"><b>Chọn cách giải</b></div>';
+      tell('Khối này giải được rồi! Em chọn cách giải.');
+    }
+    async function goFast(w, note) {
+      const s = cur;
+      choosing = true; // khoá nút xoay trong lúc tính
+      result.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+      sayEl.textContent = 'App đang tìm đường ngắn nhất…';
+      const ms = await quick(s);
+      if (dead || s !== cur) return;
+      if (!ms) { goSlow(); return; }
+      way = w; fast = ms; cp = { state: cur, stage: stageOf(cur) }; since = []; past = [];
+      begin();
+      if (note) tell(note);
+    }
+    function goSlow() { way = 'slow'; fast = null; cp = { state: cur, stage: stageOf(cur) }; since = []; past = []; begin(); }
+    function begin() {
+      choosing = false; result.hidden = true;
+      persist(); drawFlag();
+      setLive(way === 'live');
+      if (live) { planOwn(); tell('Đặt máy đứng yên. Đưa mặt trước của khối vào khung cho giống hình, vàng ở trên.'); return; }
+      planOwn(fast ? () => `Xoay theo mũi tên rồi bấm Đã xoay, luôn cầm tâm vàng ở trên. Khối còn rối tới mấy bước cuối.` : (n) => `Còn ${n} bước là xong. Xoay khối thật theo hình rồi bấm Đã xoay. `);
+    }
+    /** Camera nằm ở chỗ khối 3D, khối 3D xuống chỗ bảng nút xoay. */
+    function setLive(on) {
+      if (on === !!live) return;
+      live?.dispose(); live = null; mirror = false;
+      const box = $('.rb-cube'), pad = $('.rb-pad');
+      app.querySelector('.rb-play').classList.toggle('is-live', on);
+      if (on) pad.after(box); else $('.rb-stage').insertBefore(box, $('.rb-live'));
+      box.classList.toggle('is-mirror', false);
+      if (!on) return;
+      live = mountLive($('.rb-live'), {
+        onTurn: (ms) => { if (!pumping && !queue.length) ms.forEach(push); },
+        onMirror: (m) => { mirror = m; box.classList.toggle('is-mirror', m); if (track) drawStrip(); },
+        onNote(kind) {
+          if (kind === 'ready') { sfx.ding(); sayEl.textContent = 'App thấy khối rồi! Em xoay theo mũi tên, giữ mặt trước nhìn vào camera.'; if (track) drawStrip(); }
+          else if (kind === 'blind') { sayEl.textContent = 'Bước này mặt trước không đổi màu. Xoay xong em bấm Đã xoay.'; if (live?.ready) say('Bước này xoay xong em bấm Đã xoay', { queue: true }); }
+          else tell('App chưa nhận ra khối. Em đưa mặt trước vào khít 9 ô, giữ yên, so với hình 3D. Xoay xong cũng có thể bấm Đã xoay.');
+        },
+        onFail(denied) { goFast('fast', `${denied ? 'Camera đang bị chặn.' : 'Máy không mở được camera.'} Em xoay theo hình rồi bấm Đã xoay.`); },
+      });
     }
 
     async function hint() {
@@ -343,10 +447,12 @@ export function render(app, onBack) {
 
     function startOwn() {
       setCube(L.start); since = []; past = []; hinted = true;
-      cp = { state: cur, stage: stageOf(cur) }; made = loadOwn().n;
+      cp = { state: cur, stage: stageOf(cur) }; 
+      { const o = loadOwn(), f = o.fast; made = o.n; way = o.way; if (way && way !== 'slow') { if (f && apply(f.from, f.since) === cur) { cp = { state: f.from, stage: 0 }; since = [...f.since]; fast = f.moves; } else way = null; } }
+      $('.rb-total').onclick = () => { if (choosing) { if (way) { choosing = false; result.hidden = true; } } else { sfx.tap(); choose(); } };
       drawFlag();
       show(true, 'undo', 'redo', 'hint'); A('prev').hidden = true; A('hint').className = 'rb-quit'; A('hint').textContent = 'Bỏ cuộc'; A('redo').textContent = '🎨 Tô lại'; A('next').textContent = 'Đã xoay ›';
-      planOwn((n) => `Còn ${n} bước là xong. Xoay khối thật theo hình rồi bấm Đã xoay. `);
+      if (way) begin(); else { $('.rb-total').textContent = 'Cách giải'; A('next').disabled = true; choose(); }
     }
     function newRound() {
       run++; queue = []; finished = false; hinted = false; result.hidden = true; past = []; since = [];
@@ -363,6 +469,7 @@ export function render(app, onBack) {
     }
     function card(title, sub, buttons) {
       result.innerHTML = `<h2>${title}</h2>${sub ? `<p>${sub}</p>` : ''}<div>${buttons.map((b, i) => `<button type="button" data-b="${i}">${b[0]}</button>`).join('')}</div>`;
+      result.classList.remove('rb-ways');
       result.querySelectorAll('button').forEach((b) => { b.onclick = () => { sfx.tap(); buttons[Number(b.dataset.b)][1](); }; });
       result.hidden = false;
     }
@@ -372,10 +479,11 @@ export function render(app, onBack) {
       drawFlag();
       show(false, 'undo', 'redo', 'hint');
       if (mine) {
-        show(false, 'next'); $('.rb-total').textContent = `Xong ${made} bước`; saveOwn({ cur: null, n: 0, paint: '', id: null }); // khối tô sau là khối mới, không ghi đè khối vừa giải
+        const first = loadOwn().first;
+        show(false, 'next'); $('.rb-total').textContent = `Xong ${made} bước`; setLive(false); saveOwn({ cur: null, n: 0, way: null, fast: null, paint: '', id: null }); // khối tô sau là khối mới, không ghi đè khối vừa giải
         rain(); sfx.fanfare(); award();
         tell('Khối thật của em đã đủ màu! Giỏi quá!');
-        card('🎉 Khối của em xong rồi!', '', [['Lộ trình', showMap], ['🎨 Khối mới', () => showPaint()]]);
+        card('🎉 Khối của em xong rồi!', '', [['Lộ trình', showMap], ['🎨 Khối mới', () => showPaint()], ...(first ? [['📖 Học tự giải', () => showWatch(first, () => showPaint())]] : [])]);
         return;
       }
       if (step.practice === 'full') {
@@ -408,7 +516,7 @@ export function render(app, onBack) {
       sfx.tap();
       if (finished) return;
       if (mine) { // một lần bấm = một ô trên dải (U2 xoay luôn hai lần)
-        if (pumping || !track?.next) return;
+        if (pumping || choosing || !track?.next) return;
         const m = track.next, twice = track.tokens[track.i][1] === '2' && !track.half;
         push(m); if (twice) push(m);
         return;
@@ -419,19 +527,19 @@ export function render(app, onBack) {
     else A('hint').onclick = hint;
     A('redo').onclick = () => { sfx.tap(); if (mine) { let s = cur; while (center(s, 'F') !== 'F') s = apply(s, 'y'); saveOwn({ paint: s, id: null }); showPaint(true); return; } if (step.practice != null) newRound(); else if (step.demo) { if (!pumping) demo(); } else openStep(idx); };
     A('undo').onclick = async () => {
-      if (finished || pumping || !past.length) return;
+      if (finished || pumping || choosing || !past.length) return;
       const p = past.pop();
       if (track) dropTrack();
       if (!(await play(invert(p.m), 200))) return;
-      ({ cp, since, made } = p); // về đúng mốc của lúc trước khi xoay
-      if (mine) { saveOwn({ cur, n: made }); drawFlag(); planOwn('Hình lùi một bước. Xoay khối thật về giống hình. '); return; }
+      ({ cp, since, made } = p); if (mine) fast = p.fast; // về đúng mốc của lúc trước khi xoay
+      if (mine) { persist(); drawFlag(); planOwn('Hình lùi một bước. Xoay khối thật về giống hình. '); return; }
       drawFlag(); idleStrip();
     };
     A('peek').onclick = () => { const on = A('peek').getAttribute('aria-pressed') !== 'true'; A('peek').setAttribute('aria-pressed', String(on)); A('peek').textContent = on ? '👀 Mặt trước' : '👀 Mặt sau'; view.setPeek(on).then(() => { if (track && !dead) drawStrip(); }); };
     const onKey = (e) => { const k = e.key.toUpperCase(); if (e.ctrlKey || e.altKey || e.metaKey || !'RLUDFBY'.includes(k) || k.length !== 1) return; push((k === 'Y' ? 'y' : k) + (e.shiftKey ? "'" : '')); };
     window.addEventListener('keydown', onKey);
     wireSound();
-    cleanup = () => { dead = true; run++; clearInterval(clock); window.removeEventListener('keydown', onKey); view.dispose(); };
+    cleanup = () => { dead = true; run++; live?.dispose(); clearInterval(clock); window.removeEventListener('keydown', onKey); view.dispose(); };
     if (import.meta.env.DEV) window.__rubik = { push, hint, openStep, state: () => cur, plan: () => nextStep(cp.state), cp: () => cp, since: () => since, track: () => track, busy: () => pumping, finished: () => finished, setCube: (s) => { setCube(s); cp = { state: s, stage: stageOf(s) }; since = []; past = []; } };
     openStep(idx);
   }
