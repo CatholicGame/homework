@@ -1,7 +1,8 @@
 /**
  * 🎨 Khối của em: bé chụp (camera.js) hoặc tô màu 6 mặt của khối thật, kiểm rồi trả trạng thái để app chỉ từng bước.
  * Tô thẳng trên khối 3D (tự xoay tới mặt đang tô, đúng cách cầm khối thật) hoặc trên bảng phẳng từng mặt.
- * Bảng phẳng: bốn dải màu quanh ô = tâm của mặt kề, cho biết phải cầm khối thế nào. Đang làm dở lưu trên máy này ('rubik-own', không đồng bộ).
+ * Bảng phẳng: bốn dải màu quanh ô = tâm của mặt kề, cho biết phải cầm khối thế nào. Đang làm dở lưu trên máy này ('rubik-own', không đồng bộ);
+ * khối đã lưu nằm trong 'rubik-v1' (store.js), đồng bộ theo tài khoản.
  */
 import { FACES, COLORS, STICKERS, isSolved } from './cube.js';
 import { VIEW, ORDER, CELLS as cells, CENTER, resolve } from './scan.js';
@@ -9,7 +10,9 @@ import { mountCamera, canUseCamera, LETTER } from './camera.js';
 import { validate } from './validate.js';
 import { createCubeView } from './view3d.js';
 import { buddy, pickArt } from './art.js';
+import { loadCubes, putCubes, dropCubes } from './store.js';
 import { scopedKey } from '../../engine/auth.js';
+import { pullIfStale } from '../../engine/cloudSync.js';
 import { say, sfx } from '../preschool/fx.js';
 
 const KEY = 'rubik-own';
@@ -18,23 +21,27 @@ export function loadOwn() {
   let d = null;
   try { d = JSON.parse(localStorage.getItem(scopedKey(KEY))); } catch { /* hỏng thì làm lại */ }
   const good = (s, extra = '') => typeof s === 'string' && s.length === 54 && [...s].every((c) => `URFDLB${extra}`.includes(c));
-  const list = (Array.isArray(d?.list) ? d.list : []).filter((x) => good(x?.s) && x.t);
+  if (Array.isArray(d?.list)) { // bản cũ lưu khối ngay ở đây, chỉ trên máy: chuyển một lần sang phần đồng bộ
+    putCubes(d.list.filter((x) => good(x?.s) && x.t));
+    delete d.list;
+    try { localStorage.setItem(scopedKey(KEY), JSON.stringify(d)); } catch { /* storage unavailable */ }
+  }
+  const list = loadCubes();
   return { paint: good(d?.paint, '.') ? d.paint : blank(), cur: good(d?.cur) ? d.cur : null, list, id: d?.id || null };
 }
-export function saveOwn(patch) { try { localStorage.setItem(scopedKey(KEY), JSON.stringify({ ...loadOwn(), ...patch })); } catch { /* storage unavailable */ } }
+export function saveOwn(patch) { const { list, ...mine } = loadOwn(); try { localStorage.setItem(scopedKey(KEY), JSON.stringify({ ...mine, ...patch })); } catch { /* storage unavailable */ } }
 
 const isCenter = new Set(Object.values(CENTER));
 const blank = () => STICKERS.map((s, i) => (isCenter.has(i) ? s.f : '.')).join('');
 
-const KEEP = 12;
 const isFull = (s) => !s.includes('.');
 /** Lưu khối đã đủ màu (chỉ trạng thái, không có ảnh). Đang mở một khối đã lưu thì sửa vào khối đó. */
 function keep(s, c) {
   const { list, id } = loadOwn(), old = list.find((x) => x.t === id);
-  if (old) { old.s = s; if (c) old.c = c; saveOwn({ list }); return; }
+  if (old) { putCubes([{ ...old, s, ...(c && { c }) }]); return; }
   const same = list.find((x) => x.s === s), t = same?.t || Date.now();
-  if (same && c) same.c = c; // chụp lại ra đúng khối cũ: vẫn giữ màu camera vừa đọc
-  saveOwn({ id: t, list: same ? list : [{ t, s, ...(c && { c }) }, ...list].slice(0, KEEP) });
+  if (!same || c) putCubes([{ t, s, c }]); // chụp lại ra đúng khối cũ: vẫn giữ màu camera vừa đọc
+  saveOwn({ id: t });
 }
 /** Khối đang mở thành JSON để gửi người khác xem: chữ cái màu từng mặt (từng hàng từ trên xuống), kết quả kiểm, màu camera đọc được. */
 export function cubeJson(s) {
@@ -46,7 +53,8 @@ export function cubeJson(s) {
 function drop(times) {
   const { list, paint, id } = loadOwn(), gone = list.filter((x) => times.includes(x.t));
   const open = gone.some((x) => x.t === id || x.s === paint);
-  saveOwn({ list: list.filter((x) => !times.includes(x.t)), ...(open && { paint: blank(), id: null }) });
+  dropCubes(times);
+  if (open) saveOwn({ paint: blank(), id: null });
 }
 /** Nút xóa: bấm lần hai trong 3 giây mới xóa. */
 function sure(b, done) {
@@ -76,6 +84,13 @@ const HOLD = {
   D: () => 'Lật cho mặt trắng nhìn về phía em. Xanh lá nằm ở cạnh trên.',
 };
 
+/** Lời chỉ cách chỉnh khối thật (validate.js fix). */
+const HOW = {
+  goc: ({ cw }) => `Trên khối thật, vặn riêng góc viền hồng ${cw ? 'xuôi' : 'ngược'} chiều kim đồng hồ một nấc. Vặn xong bấm nút xanh.`,
+  lat: () => 'Có một viên cạnh bị lật. Em nhờ người lớn nhấc viên viền hồng ra, lật lại rồi lắp vào. Xong bấm nút xanh.',
+  doi: () => 'Hai viên cạnh nằm nhầm chỗ. Em nhờ người lớn nhấc hai viên viền hồng ra, đổi chỗ rồi lắp vào. Xong bấm nút xanh.',
+};
+
 const FLAT_KEY = 'rubik-own-flat';
 
 let shots = {}; // màu đã chụp, giữ tới khi bắt đầu giải để chụp lại được một mặt
@@ -85,16 +100,20 @@ export function mountOwn(app, { bg, sound, wire, edit, onBack, onSolve }) {
   let stop = null;
   const show = (mount) => { stop?.(); stop = null; stop = mount(); wire(); };
   const solveIt = (s) => { shots = {}; onSolve(s); };
-  const paintIt = (scan) => show(() => mountPaint(app, { bg, sound, onBack: pick, onSolve: solveIt, onCamera: canUseCamera() ? shoot : null, scan }));
+  const paintIt = (scan) => show(() => mountPaint(app, { bg, sound, onBack: () => pick(), onSolve: solveIt, onCamera: canUseCamera() ? shoot : null, scan }));
   const shoot = (face) => show(() => mountCamera(app, {
-    bg, sound, shots, onBack: pick, onPaint: () => paintIt(), start: Object.keys(shots).length === 6 ? face : null,
+    bg, sound, shots, onBack: () => pick(), onPaint: () => paintIt(), start: Object.keys(shots).length === 6 ? face : null,
     onDone() { const r = resolve(shots); const c = Object.fromEntries(ORDER.map((f) => [f, shots[f].map((v) => v.map(Math.round))])); saveOwn({ paint: r.state }); keep(r.state, c); paintIt(r); },
   }));
-  function pick() {
-    const { paint } = loadOwn();
-    if (isFull(paint)) keep(paint); // khối chụp / tô xong mà chưa vào danh sách lưu
+  function pick(quiet = false) {
+    const { paint, id, list } = loadOwn();
+    if (isFull(paint)) {
+      if (id && !list.some((x) => x.t === id)) saveOwn({ paint: blank(), id: null }); // khối này vừa bị xóa ở máy khác
+      else keep(paint); // khối chụp / tô xong mà chưa vào danh sách lưu
+    }
+    const seen = JSON.stringify(loadCubes());
     show(() => mountPick(app, {
-      bg, sound, onBack,
+      bg, sound, onBack, quiet, onPulled() { if (JSON.stringify(loadCubes()) !== seen) pick(true); },
       onCamera() { shots = {}; saveOwn({ id: null }); shoot(); },
       onPaint() { if (isFull(loadOwn().paint)) saveOwn({ paint: blank(), id: null }); paintIt(); }, // khối đủ màu đã nằm trong danh sách lưu
       onOpen(x) { shots = {}; saveOwn({ paint: x.s, id: x.t }); paintIt(); },
@@ -104,7 +123,7 @@ export function mountOwn(app, { bg, sound, wire, edit, onBack, onSolve }) {
   return () => stop?.();
 }
 
-function mountPick(app, { bg, sound, onBack, onCamera, onPaint, onOpen }) {
+function mountPick(app, { bg, sound, quiet, onPulled, onBack, onCamera, onPaint, onOpen }) {
   const cam = canUseCamera(), { paint, list } = loadOwn(), half = paint !== blank() && !isFull(paint);
   app.innerHTML = `<div class="rb rb-play rb-own"><div class="rb-bg">${bg}</div>
     <header class="rb-top"><button type="button" class="rb-round" data-act="back" aria-label="Về lộ trình">‹</button><h1>🎨 Khối của em</h1>${sound}</header>
@@ -122,14 +141,17 @@ function mountPick(app, { bg, sound, onBack, onCamera, onPaint, onOpen }) {
   });
   const all = app.querySelector('.rb-del-all');
   if (all) sure(all, () => { drop(list.map((x) => x.t)); app.querySelector('.rb-saved').remove(); });
-  say('Em muốn chụp hay tô khối của em?');
-  return () => {};
+  if (!quiet) say('Em muốn chụp hay tô khối của em?');
+  window.addEventListener('tth:cloud-pulled', onPulled); // có khối lưu ở máy khác vừa tải về
+  pullIfStale();
+  return () => window.removeEventListener('tth:cloud-pulled', onPulled);
 }
 
 /** scan: kết quả ghép từ ảnh chụp (scan.js resolve), để bé so lại với khối thật. */
 function mountPaint(app, { bg, sound, onBack, onSolve, onCamera, scan }) {
   let paint = [...loadOwn().paint], face = ORDER.find((f) => cells[f].some((i) => paint[i] === '.')) || 'F', color = 'U', bad = new Set();
-  let fixed = null, was = null, busy = false; // fixed: kết quả kiểm có góc cần vặn; was: khối trước khi vặn, đang chờ bé so lại; busy: góc đang xoay
+  let fixed = null, stuck = null, was = null, busy = false; // fixed: việc bé cần chỉnh trên khối thật; stuck: kết quả kiểm chưa rõ sai ở đâu; was: khối trước khi chỉnh, đang chờ bé so lại; busy: hình đang làm mẫu
+  const more = () => !validate(paint.join('')).ok;
   app.innerHTML = `<div class="rb rb-play rb-own"><div class="rb-bg">${bg}</div>
     <header class="rb-top"><button type="button" class="rb-round" data-act="back" aria-label="Quay lại">‹</button><h1>🎨 Khối của em</h1><button type="button" class="rb-swap" data-act="flat"></button>${sound}</header>
     <div class="rb-main"><section class="rb-stage"><div class="rb-cube"></div><div class="rb-face"></div>
@@ -159,7 +181,7 @@ function mountPaint(app, { bg, sound, onBack, onSolve, onCamera, scan }) {
     refresh();
   }
   function refresh() {
-    view.setBad(was ? new Set(was.r.cells) : bad); view.setState(paint.join(''));
+    view.setBad(was ? new Set(was.fix.cells) : bad); view.setState(paint.join(''));
     app.querySelectorAll('.rb-grid button, .rb-mini i').forEach((b) => {
       const i = Number(b.dataset.i), c = paint[i], grid = b.tagName === 'BUTTON';
       b.style.background = hex(c);
@@ -182,11 +204,14 @@ function mountPaint(app, { bg, sound, onBack, onSolve, onCamera, scan }) {
     const all = ORDER.every(full);
     A('json').style.visibility = all && !flat && !was ? 'visible' : 'hidden';
     if (!all) $('.rb-send').hidden = true;
+    const wide = !!(fixed || stuck); // nút xanh ghi dài: bớt nút phụ cho đủ chỗ
+    A('prev').hidden = wide;
     A('prev').style.visibility = !was && face === ORDER[0] ? 'hidden' : 'visible';
     A('prev').textContent = was ? '↩ Chưa giống' : '‹ Trước';
-    A('wipe').hidden = !!was; // bước so lại chỉ còn hai nút lớn
+    A('wipe').hidden = !!was || wide; // bước so lại chỉ còn hai nút lớn
+    A('next').classList.toggle('is-wide', wide);
     if (onCamera) A('camera').hidden = !!was;
-    A('next').textContent = was ? 'Bắt đầu giải' : fixed ? 'Đã vặn ✓' : all ? 'Kiểm tra ✓' : 'Mặt tiếp ›';
+    A('next').textContent = was ? (!busy && more() ? 'Tiếp ›' : 'Bắt đầu giải') : fixed ? (fixed.kind === 'goc' ? 'Đã vặn góc, tiếp ›' : 'Đã lắp lại, tiếp ›') : stuck ? 'Giống hết rồi ›' : all ? 'Kiểm tra ✓' : 'Mặt tiếp ›';
     A('next').disabled = busy || (!all && !full(face));
     A('prev').disabled = busy;
     A('next').classList.toggle('is-hot', !A('next').disabled);
@@ -194,7 +219,7 @@ function mountPaint(app, { bg, sound, onBack, onSolve, onCamera, scan }) {
   function tap(i) {
     if (was) { if (!busy) tell('Khối thật khác hình thì em bấm Chưa giống.'); return; }
     const side = STICKERS[i].f; // chạm ô của mặt kề trên khối 3D cũng tô được, khối không xoay đi
-    fixed = null;
+    fixed = null; stuck = null;
     if (isCenter.has(i)) {
       if (side !== 'R' && side !== 'L') { sfx.tap(); tell('Ô giữa là tâm, đã có sẵn màu.'); return; }
       [paint[CENTER.R], paint[CENTER.L]] = [paint[CENTER.L], paint[CENTER.R]];
@@ -208,7 +233,7 @@ function mountPaint(app, { bg, sound, onBack, onSolve, onCamera, scan }) {
     refresh();
   }
   const TOP = { U: 'B', D: 'F' }; // các mặt hông: vàng ở trên
-  const compare = (f) => `Mặt tâm ${nameOf(mid(f))}, ${nameOf(mid(TOP[f] || 'U'))} ở trên. Em so với khối thật, ô nào khác thì ${was ? 'bấm Chưa giống' : 'chọn màu rồi chạm ô đó'}.`;
+  const compare = (f) => `Mặt tâm ${nameOf(mid(f))}, ${nameOf(mid(TOP[f] || 'U'))} ở trên. ${stuck ? 'Ô nào khác thì sửa. Giống cả 6 mặt thì bấm Giống hết rồi.' : `Em so với khối thật, ô nào khác thì ${was ? 'bấm Chưa giống' : 'chọn màu rồi chạm ô đó'}.`}`;
   function go(f) { face = f; view.setFace(f); drawFace(); tell(ORDER.every(full) ? compare(f) : HOLD[f](nameOf(mid(f)))); }
   /** Bé kéo khối 3D sang mặt khác: ô mặt bên dưới đổi theo ngay, thả tay mới đọc lời dặn. */
   function turnTo(f, dropped) { if (f !== face) { face = f; drawFace(); } if (dropped) tell(compare(f)); }
@@ -217,26 +242,30 @@ function mountPaint(app, { bg, sound, onBack, onSolve, onCamera, scan }) {
     if (bad.size && !cells[face].some((i) => bad.has(i))) face = ORDER.find((f) => cells[f].some((i) => bad.has(i)));
     view.setFace(face); drawFace();
   }
-  /** Bấm Đã vặn: góc trên hình vặn theo khối thật rồi chờ bé so lại; chưa lưu gì cho tới khi bấm Bắt đầu giải. */
-  async function twisted() {
-    was = { paint, r: fixed }; fixed = null; busy = true; bad = new Set();
+  /** Nhận kết quả kiểm chưa giải được: góc vặn thì chỉ ngay; loại khác nghi nhầm màu trước, bé bấm Giống hết rồi mới chỉ viên cần chỉnh. */
+  function hold(r) { fixed = r.why === 'goc' ? r.fix : null; stuck = r.why && r.why !== 'goc' ? r : null; mark(r.cells); }
+  function ask(fix, lead = '') { fixed = fix; stuck = null; face = 'F'; mark(fix.cells); tell(lead + HOW[fix.kind](fix)); }
+  /** Bé đã chỉnh khối thật: hình làm theo rồi chờ bé so lại; chưa lưu gì cho tới khi bấm Bắt đầu giải. */
+  async function mended() {
+    was = { paint, fix: fixed }; fixed = null; busy = true; bad = new Set();
     if (flat) { flat = false; showMode(); }
     face = 'F'; drawFace();
-    tell('Em nhìn góc viền hồng trên hình đang vặn.');
+    tell('Em nhìn chỗ viền hồng trên hình.');
     await view.setFace('F');
-    await view.twist(was.r.p, was.r.cw, was.r.fixed);
-    busy = false; paint = [...was.r.fixed]; refresh();
-    tell('Khối thật bây giờ phải giống hình này. Em so 3 ô ở góc viền hồng. Giống rồi thì bấm Bắt đầu giải.');
+    await view.mend(was.fix);
+    busy = false; paint = [...was.fix.state]; refresh();
+    tell(`Khối thật bây giờ phải giống hình này. Em so các ô viền hồng. Giống rồi thì bấm ${more() ? 'Tiếp' : 'Bắt đầu giải'}.`);
   }
-  function untwist() {
-    const { r } = was;
-    paint = was.paint; was = null; fixed = r;
-    mark(r.cells);
-    tell(`Hình trở lại như lúc em tô. Em cầm góc viền hồng của khối thật, vặn riêng góc đó ${r.cw ? 'xuôi' : 'ngược'} chiều kim đồng hồ một nấc, rồi bấm Đã vặn.`);
-  }
+  function undoMend() { const { fix } = was; paint = was.paint; was = null; ask(fix, 'Hình trở lại như trước. '); }
   function check() {
-    if (fixed) { twisted(); return; }
-    if (was) { was = null; saveOwn({ paint: paint.join('') }); }
+    if (fixed) { mended(); return; }
+    if (stuck) { ask(stuck.fix); return; }
+    if (was) {
+      const { fix } = validate(paint.join(''));
+      was = null;
+      if (fix) { ask(fix, 'Còn một chỗ nữa. '); return; }
+      saveOwn({ paint: paint.join('') });
+    }
     const s = paint.join(''), r = validate(s);
     keep(s);
     if (r.ok) {
@@ -245,7 +274,7 @@ function mountPaint(app, { bg, sound, onBack, onSolve, onCamera, scan }) {
       sfx.ding(); saveOwn({ cur: s }); onSolve(s);
       return;
     }
-    sfx.boing(); fixed = r.fixed ? r : null; mark(r.cells); tell(r.msg);
+    sfx.boing(); hold(r); tell(r.msg);
   }
   app.querySelectorAll('[data-c]').forEach((b) => { b.onclick = () => { color = b.dataset.c; sfx.tap(); refresh(); }; });
   app.querySelectorAll('[data-f]').forEach((b) => { b.onclick = () => { if (busy) return; sfx.tap(); go(b.dataset.f); }; });
@@ -269,8 +298,8 @@ function mountPaint(app, { bg, sound, onBack, onSolve, onCamera, scan }) {
       $('.rb-send').hidden = true;
     };
   });
-  A('prev').onclick = () => { sfx.tap(); if (was) { untwist(); return; } go(ORDER[ORDER.indexOf(face) - 1]); };
-  A('wipe').onclick = () => { sfx.swish(); fixed = null; cells[face].forEach((i) => { if (!isCenter.has(i)) paint[i] = '.'; bad.delete(i); }); saveOwn({ paint: paint.join('') }); refresh(); };
+  A('prev').onclick = () => { sfx.tap(); if (was) { undoMend(); return; } go(ORDER[ORDER.indexOf(face) - 1]); };
+  A('wipe').onclick = () => { sfx.swish(); cells[face].forEach((i) => { if (!isCenter.has(i)) paint[i] = '.'; bad.delete(i); }); saveOwn({ paint: paint.join('') }); refresh(); };
   A('next').onclick = () => { sfx.tap(); if (ORDER.every(full)) check(); else go(ORDER.find((f, k) => k > ORDER.indexOf(face) && !full(f)) || ORDER.find((f) => !full(f))); };
   if (import.meta.env.DEV) window.__rubikOwn = { view, cells, order: ORDER, paint: () => paint.join('') };
   showMode();
@@ -280,8 +309,7 @@ function mountPaint(app, { bg, sound, onBack, onSolve, onCamera, scan }) {
     tell(bad.size ? `App nhận đủ 6 mặt, còn ${bad.size} ô viền hồng nhìn chưa rõ. Em so với khối thật rồi bấm Kiểm tra.` : 'App nhận đủ 6 mặt và đã lưu khối. Em so với khối thật, giống thì bấm Kiểm tra.');
   } else {
     const r = validate(scan.state);
-    fixed = r.fixed ? r : null;
-    mark(r.cells);
+    hold(r);
     tell(r.why ? r.msg : bad.size ? 'Có ô app nhìn chưa đúng. Em tô lại các ô viền hồng, hoặc chọn mặt đó rồi bấm Chụp.' : 'App chưa ghép được khối. Em so từng mặt với khối thật, mặt nào khác thì bấm Chụp để chụp lại.');
   }
   return () => view.dispose();

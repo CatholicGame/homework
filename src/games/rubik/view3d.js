@@ -134,12 +134,22 @@ export function createCubeView(host, { state, onMove = () => {}, onTap = () => {
     cur = next;
     paint();
   }
-  /** Vặn riêng góc ở vị trí p một nấc tại chỗ (khối thật bị vặn góc), nhấc nhẹ ra ngoài cho dễ thấy. */
-  async function twist(p, cw, next, ms = 1100) {
-    const { g } = cubies.find((c) => c.pc.p.every((v, i) => v === p[i])), out = new THREE.Vector3(...p), axis = out.clone().normalize();
+  /** Làm mẫu một việc chỉnh khối thật (validate.js fix): vặn góc, lật cạnh tại chỗ, hoặc hai cạnh ở mặt trên đổi chỗ. Viên nhấc ra khỏi khối cho dễ thấy. */
+  async function mend({ kind, p, cw, state: next }, ms = kind === 'doi' ? 1600 : 1100) {
     turning = true;
-    await animate(ms, (k) => { g.quaternion.setFromAxisAngle(axis, ((cw ? -2 : 2) * Math.PI / 3) * k); g.position.copy(out).addScaledVector(axis, 0.45 * Math.sin(Math.PI * k)); });
-    g.quaternion.identity(); g.position.copy(out);
+    const list = p.map((at3, i) => ({ g: cubies.find((c) => c.pc.p.every((v, k) => v === at3[k])).g, out: new THREE.Vector3(...at3), i }));
+    await animate(ms, (k) => list.forEach(({ g, out, i }) => {
+      const lift = Math.sin(Math.PI * k);
+      if (kind === 'doi') {
+        g.quaternion.setFromAxisAngle(AXES[1], (i ? -1 : 1) * (Math.PI / 2) * k);
+        g.position.copy(out).applyQuaternion(g.quaternion).addScaledVector(AXES[1], (i ? 0.3 : 1.05) * lift);
+      } else {
+        const axis = out.clone().normalize();
+        g.quaternion.setFromAxisAngle(axis, (kind === 'lat' ? Math.PI : ((cw ? -2 : 2) * Math.PI) / 3) * k);
+        g.position.copy(out).addScaledVector(axis, (kind === 'lat' ? 0.8 : 0.45) * lift);
+      }
+    }));
+    list.forEach(({ g, out }) => { g.quaternion.identity(); g.position.copy(out); });
     turning = false;
     cur = next;
     paint();
@@ -252,7 +262,7 @@ export function createCubeView(host, { state, onMove = () => {}, onTap = () => {
   raf = requestAnimationFrame(loop);
 
   return {
-    turn, twist, setArrow,
+    turn, mend, setArrow,
     setState(s) { cur = s; paint(); },
     /** Viền hồng quanh khối nhỏ mang bộ màu này (đi theo khối khi xoay). */
     setGlow(colors) { glow = colors; paint(); },

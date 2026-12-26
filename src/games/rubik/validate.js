@@ -19,6 +19,25 @@ const isUD = (f) => f === 'U' || f === 'D';
 const main = (fs) => fs.find(isUD) || fs.find((f) => f === 'F' || f === 'B');
 const oddPerm = (p) => { let odd = false; const seen = new Set(); p.forEach((_, i) => { let n = 0; for (let j = i; !seen.has(j); j = p[j]) { seen.add(j); n++; } if (n && n % 2 === 0) odd = !odd; }); return odd; };
 
+/**
+ * Một việc cần chỉnh trên khối thật khi màu đã đúng hết mà vẫn không giải được; chỉnh xong kiểm lại, có thể còn việc nữa (nhiều nhất ba).
+ * { kind: 'lat' lật một cạnh | 'doi' đổi chỗ hai cạnh | 'goc' vặn một góc, p: vị trí các viên, cells: các ô, cw: vặn xuôi, state: khối sau khi chỉnh }
+ */
+function mend(s, { tw, flipped }) {
+  const next = [...s], move = (from, to) => from.forEach((c, i) => { next[to[i]] = s[c]; });
+  const uf = ['U', 'F'].map((f) => at(0, 1, 1, f)), ur = ['U', 'R'].map((f) => at(1, 1, 0, f));
+  const done = (kind, p, cells, more) => ({ kind, p, cells, state: next.join(''), ...more });
+  if (flipped) { move(uf, [uf[1], uf[0]]); return done('lat', [[0, 1, 1]], uf); }
+  if (tw) {
+    const cw = tw === 2; // tổng lệch 2: vặn thêm một nấc xuôi kim đồng hồ là về 0
+    const pc = PIECES.find((p) => p.p.every((v) => v === 1)), at3 = clockwise(pc).map((f) => at(...pc.p, f));
+    move(at3, at3.map((_, i) => at3[(i + (cw ? 1 : 2)) % 3]));
+    return done('goc', [pc.p], at3, { cw });
+  }
+  move(uf, ur); move(ur, uf);
+  return done('doi', [[0, 1, 1], [1, 1, 0]], [...uf, ...ur]);
+}
+
 export function validate(s) {
   const empty = [...s].flatMap((c, i) => (c === '.' ? [i] : []));
   if (empty.length) return { ok: false, kind: 'thieu', cells: empty, msg: `Còn ${empty.length} ô chưa tô.` };
@@ -52,17 +71,13 @@ export function validate(s) {
   }
   // Khối chỉ xoay rối thì ba số này luôn đúng, nên sai ở đâu cho biết nên nghi chỗ nào. Hay gặp nhất là đọc nhầm màu.
   const odd = oddPerm(perm.canh) !== oddPerm(perm.goc), flipped = flip % 2 === 1, tw = twist % 3;
-  if (tw && !flipped && !odd) {
-    const cw = tw === 2; // tổng lệch 2: vặn thêm một nấc xuôi kim đồng hồ là về 0
-    const pc = corners.find((p) => p.p.every((v) => v === 1)), at3 = clockwise(pc).map((f) => at(...pc.p, f)), fixed = [...s];
-    at3.forEach((c, i) => { fixed[at3[(i + (cw ? 1 : 2)) % 3]] = s[c]; });
-    return { ok: false, kind: 'van', why: 'goc', cells: at3, fixed: fixed.join(''), p: pc.p, cw, msg: `Em so lại 6 mặt trước. Nếu giống hết thì một góc đã bị vặn lúc chơi. Cầm góc viền hồng của khối thật, vặn riêng góc đó ${cw ? 'xuôi' : 'ngược'} chiều kim đồng hồ một nấc, rồi bấm Đã vặn.` };
-  }
+  if (!tw && !flipped && !odd) return { ok: true };
+  const fix = mend(s, { tw, flipped });
+  if (tw && !flipped && !odd) return { ok: false, kind: 'van', why: 'goc', cells: fix.cells, fix, msg: `Em so lại 6 mặt. Giống hết thì một góc đã bị vặn lúc chơi. Em vặn riêng góc viền hồng ${fix.cw ? 'xuôi' : 'ngược'} chiều kim đồng hồ một nấc rồi bấm nút xanh để giải.` };
   if (odd && !flipped && !tw) {
     // Hai cạnh như bị đổi chỗ: thường là đỏ và cam đọc nhầm cho nhau.
     const cells = edges.flatMap(cellsOf).filter((c) => s[c] === 'R' || s[c] === 'L');
-    return { ok: false, kind: 'van', why: 'doi', cells, msg: 'Có hai ô bị nhầm màu cho nhau, thường là đỏ với cam. Em so kĩ các ô viền hồng với khối thật rồi sửa lại.' };
+    return { ok: false, kind: 'van', why: 'doi', cells, fix, msg: 'Có hai ô nhầm màu cho nhau, thường là đỏ với cam. Em so các ô viền hồng, khác thì sửa. Giống cả thì bấm Giống hết rồi.' };
   }
-  if (tw || flipped || odd) return { ok: false, kind: 'van', why: 'khac', cells: [], msg: 'Có ô chưa giống khối thật nhưng app chưa biết ô nào. Em so từng mặt, nhớ cầm đúng chiều, hoặc bấm Chụp để chụp lại.' };
-  return { ok: true };
+  return { ok: false, kind: 'van', why: 'khac', cells: [], fix, msg: 'Có ô chưa đúng mà app chưa biết ô nào. Em so cả 6 mặt, khác thì sửa. Giống cả thì bấm Giống hết rồi.' };
 }

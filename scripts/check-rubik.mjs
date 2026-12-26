@@ -50,12 +50,24 @@ for (const L of LESSONS) L.steps.forEach((s, i) => {
     ok(C.isSolved(solve(s).state), 'khối đổi bên đỏ cam không giải được');
     const cn = C.PIECES.filter((p) => p.kind === 'goc'), ed = C.PIECES.filter((p) => p.kind === 'canh');
     const g = cn[i % 8], cells = g.faces.map((f) => C.at(...g.p, f)), v = cells.map((c) => s[c]);
-    for (const t of [[v[1], v[2], v[0]], [v[2], v[0], v[1]]]) { const r = validate(put(s, cells, t)); ok(r.kind === 'van' && r.why === 'goc' && validate(r.fixed).ok, 'góc vặn: không thấy hoặc cách vặn lại sai'); }
+    for (const t of [[v[1], v[2], v[0]], [v[2], v[0], v[1]]]) { const r = validate(put(s, cells, t)); ok(r.kind === 'van' && r.why === 'goc' && validate(r.fix.state).ok, 'góc vặn: không thấy hoặc cách vặn lại sai'); }
     ok(validate(put(s, cells, [v[1], v[0], v[2]])).kind === 'mau', 'không thấy góc ngược chiều');
     const e = ed[i % 12], e2 = ed[(i + 5) % 12], ec = e.faces.map((f) => C.at(...e.p, f)), fc = e2.faces.map((f) => C.at(...e2.p, f)), ev = ec.map((c) => s[c]), fv = fc.map((c) => s[c]);
     ok(validate(put(s, ec, [ev[1], ev[0]])).kind === 'van', 'không thấy cạnh lật');
     ok(validate(put(s, [...ec, ...fc], [...fv, ...ev])).kind === 'van' && ['doi', 'khac'].includes(validate(put(s, [...ec, ...fc], [...fv, ...ev])).why), 'không thấy hai cạnh đổi chỗ');
     if (i < 10) for (let c = 0; c < 54; c++) if (!centers.has(c)) for (const f of C.FACES) if (f !== s[c]) { const r = validate(put(s, [c], [f])); ok(r.kind === 'mau' && r.cells.includes(c), 'tô nhầm một ô mà không chỉ ra ô đó'); }
+  }
+  { // Khối bị tháo lắp: theo lời chỉnh (nhiều nhất ba việc) thì luôn giải được, và việc nào cũng chỉ đổi chỗ các ô được nêu
+    const uf = ['U', 'F'].map((f) => C.at(0, 1, 1, f)), ur = ['U', 'R'].map((f) => C.at(1, 1, 0, f)), co = ['U', 'R', 'F'].map((f) => C.at(1, 1, 1, f)), swap = (s, a, b) => put(s, [...a, ...b], [...b, ...a].map((c) => s[c]));
+    for (let i = 0; i < 200; i++) for (let k = 1; k < 12; k++) {
+      let s = C.apply(C.SOLVED, C.scramble(20)), n = 0;
+      for (let t = k % 3; t; t--) s = put(s, co, [s[co[1]], s[co[2]], s[co[0]]]);
+      if (Math.floor(k / 3) % 2) s = put(s, uf, [s[uf[1]], s[uf[0]]]);
+      if (k >= 6) s = swap(s, uf, ur);
+      s = C.apply(s, C.scramble(5));
+      for (let r = validate(s); !r.ok && n < 4; r = validate(s), n++) { ok(r.fix && [...s].every((c, x) => c === r.fix.state[x] || r.fix.cells.includes(x)), 'việc chỉnh đổi ô ngoài chỗ nêu'); s = r.fix.state; }
+      ok(n >= 1 && n <= 3 && validate(s).ok, 'chỉnh khối xong vẫn không giải được');
+    }
   }
   ok(validate(put(C.SOLVED, [0], ['.'])).kind === 'thieu', 'ô trống');
 }

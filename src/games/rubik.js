@@ -345,8 +345,8 @@ export function render(app, onBack) {
       setCube(L.start); since = []; past = []; hinted = true;
       cp = { state: cur, stage: stageOf(cur) };
       drawFlag();
-      show(true, 'undo', 'redo'); A('redo').textContent = '🎨 Tô lại'; A('next').textContent = 'Đã xoay ›';
-      planOwn('So hình với khối thật. Xoay khối thật một bước rồi bấm Đã xoay. ');
+      show(true, 'undo', 'redo'); A('prev').hidden = true; A('redo').textContent = '🎨 Tô lại'; A('next').textContent = 'Đã xoay ›';
+      planOwn('So hình với khối thật, xoay một bước rồi bấm Đã xoay. ');
     }
     function newRound() {
       run++; queue = []; finished = false; hinted = false; result.hidden = true; past = []; since = [];
@@ -372,7 +372,7 @@ export function render(app, onBack) {
       drawFlag();
       show(false, 'undo', 'redo', 'hint');
       if (mine) {
-        show(false, 'next'); saveOwn({ cur: null, paint: '' });
+        show(false, 'next'); saveOwn({ cur: null, paint: '', id: null }); // khối tô sau là khối mới, không ghi đè khối vừa giải
         rain(); sfx.fanfare(); award();
         tell('Khối thật của em đã đủ màu! Giỏi quá!');
         card('🎉 Khối của em xong rồi!', '', [['Lộ trình', showMap], ['🎨 Khối mới', () => showPaint()]]);
@@ -436,6 +436,7 @@ export function render(app, onBack) {
   }
 
   if (import.meta.env.DEV) window.__rubikOpen = (id, step) => openLesson(id === 'full' ? FULL : LESSONS.find((l) => l.id === id), step);
+  loadOwn(); // khối lưu từ bản cũ được chuyển sang phần đồng bộ ngay
   showMap();
   return clear;
 }
