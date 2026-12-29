@@ -2,6 +2,7 @@
  * 🎥 Camera nhìn bé xoay (rubik.js mở khi giải nhanh): mặt trước của khối nằm trong khung, mũi tên vẽ thẳng lên hình khối thật.
  * judge.js báo bé vừa xoay bước nào thì gọi onTurn; app tự sang bước tiếp, bé không phải chạm màn hình.
  */
+import { ic } from './icons.js';
 import { createJudge } from './judge.js';
 import { openCamera, countCameras, reader, isLive } from './eye.js';
 
@@ -21,7 +22,7 @@ function arrow(m) {
 /** onTurn(moves): bé vừa xoay các góc tư này. onNote(loại): 'ready' đã nhận ra khối, 'lost' lâu chưa thấy, 'blind' bước này camera không thấy. onFail(bị chặn). */
 export function mountLive(host, { onTurn, onNote, onMirror, onFail }) {
   host.innerHTML = `<div class="rb-lens"><video playsinline muted></video><div class="rb-aim">${'<i></i>'.repeat(9)}</div><svg class="rb-hint" viewBox="0 0 300 300" aria-hidden="true"></svg><p>Đang mở camera…</p></div>
-    <button type="button" class="rb-round rb-flip" aria-label="Đổi camera" style="visibility:hidden">🔄</button>`;
+    <button type="button" class="rb-round rb-flip" aria-label="Đổi camera" style="visibility:hidden">${ic('flip', 'only')}</button>`;
   const $ = (q) => host.querySelector(q), lens = $('.rb-lens'), video = $('video'), judge = createJudge(), read = reader(video);
   let stream = null, dead = false, opening = 0, want = 'environment', seen = Date.now(), ready = false, lock = null, todo = [];
   video.muted = true;

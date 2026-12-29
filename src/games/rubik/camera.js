@@ -6,6 +6,7 @@ import { COLORS } from './cube.js';
 import { VIEW, ORDER, CELLS, CENTER, guess, sameShot, plain } from './scan.js';
 import { openCamera, countCameras, reader, isLive } from './eye.js';
 import { createCubeView } from './view3d.js';
+import { ic } from './icons.js';
 import { say, sfx } from '../preschool/fx.js';
 
 export const canUseCamera = () => !!navigator.mediaDevices?.getUserMedia;
@@ -16,16 +17,16 @@ const TOP = { F: 'U', R: 'U', B: 'U', L: 'U', U: 'B', D: 'F' };
 const ask = (f) => `Cầm khối giống hình: tâm ${COLORS[f].name} ở giữa, ${COLORS[TOP[f]].name} ở trên. Khít 9 ô rồi giữ yên, app tự chụp.`;
 
 /** shots: { mặt: 9 màu } đã chụp trước đó (sửa thẳng vào đây). onDone: đủ 6 mặt. Trả về hàm dọn. */
-export function mountCamera(app, { bg, sound, shots, start, onBack, onPaint, onDone }) {
+export function mountCamera(app, { sound, shots, start, onBack, onPaint, onDone }) {
   let face = start || ORDER.find((f) => !shots[f]) || 'F', stream = null, dead = false, busy = false, warned = '', mirror = false, want = 'environment', opening = 0, failed = false;
-  app.innerHTML = `<div class="rb rb-play rb-own rb-cam"><div class="rb-bg">${bg}</div>
-    <header class="rb-top"><button type="button" class="rb-round" data-act="back" aria-label="Quay lại">‹</button><h1>📷 Chụp 6 mặt</h1><button type="button" class="rb-swap" data-act="paint">🎨 Tô tay</button>${sound}</header>
+  app.innerHTML = `<div class="rb rb-play rb-own rb-cam">
+    <header class="rb-top"><button type="button" class="rb-round" data-act="back" aria-label="Quay lại">${ic('back', 'only')}</button><h1>${ic('camera')}Chụp 6 mặt</h1><button type="button" class="rb-swap" data-act="paint">${ic('brush')}Tô tay</button>${sound}</header>
     <div class="rb-main"><section class="rb-stage"><div class="rb-face">${[0, 1, 2, 3].map((k) => `<span class="rb-near rb-near-${k}"><em></em></span>`).join('')}
         <div class="rb-lens"><video playsinline muted autoplay></video><div class="rb-aim">${'<i><b></b><em></em></i>'.repeat(9)}</div><p hidden></p></div></div></section>
       <section class="rb-side"><div class="rb-say"><div class="rb-guide" aria-hidden="true"></div><p></p></div>
         <div class="rb-tabs">${ORDER.map((f) => `<button type="button" data-f="${f}" aria-label="Mặt tâm ${COLORS[f].name}"><span class="rb-mini">${'<i></i>'.repeat(9)}</span><b></b></button>`).join('')}</div>
         <button type="button" class="rb-snap" data-act="snap"></button>
-        <div class="rb-acts"><button type="button" data-act="wipe">🧹 Chụp lại từ đầu</button><button type="button" data-act="flip">🔄 Đổi camera</button></div>
+        <div class="rb-acts"><button type="button" data-act="wipe">${ic('redo')}Chụp lại từ đầu</button><button type="button" data-act="flip">${ic('flip')}Đổi camera</button></div>
       </section></div></div>`;
   const $ = (q) => app.querySelector(q), A = (k) => $(`[data-act="${k}"]`);
   const tell = (t) => { $('.rb-say p').textContent = t; say(t); };
@@ -46,12 +47,12 @@ export function mountCamera(app, { bg, sound, shots, start, onBack, onPaint, onD
     app.querySelectorAll('[data-f]').forEach((b) => {
       const f = b.dataset.f, s = shots[f];
       b.setAttribute('aria-pressed', String(f === face));
-      b.querySelector('b').textContent = s ? '✓' : '';
+      b.querySelector('b').innerHTML = s ? ic('check', 'only') : '';
       b.querySelectorAll('i').forEach((e, i) => { const c = s ? guess(s[i]) : i === 4 ? f : ''; e.style.background = c && COLORS[c].hex; e.classList.toggle('is-empty', !c); });
     });
     A('wipe').style.visibility = Object.keys(shots).length ? 'visible' : 'hidden';
     const snap = A('snap');
-    snap.textContent = !stream && !opening ? '🔁 Bật lại camera' : shots[face] ? '📷 Chụp lại mặt này' : '📷 Chụp';
+    snap.innerHTML = !stream && !opening ? `${ic('redo')}Bật lại camera` : `${ic('camera')}${shots[face] ? 'Chụp lại mặt này' : 'Chụp'}`;
     snap.disabled = !!opening;
   }
   function go(f, first = '') { face = f; warned = ''; cube.setFace(f); draw(); tell(first + ask(f)); }

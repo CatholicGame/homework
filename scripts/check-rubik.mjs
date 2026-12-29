@@ -72,6 +72,18 @@ for (const L of LESSONS) L.steps.forEach((s, i) => {
   { // 📖 Lời giải thích (explain.js): số nêu trong lời phải đúng, mỗi bước có đúng một lời
     const { captions, RULES } = await import('../src/games/rubik/explain.js'), { STAGES } = await import('../src/games/rubik/solver.js');
     ok(RULES.length === STAGES.length, 'thiếu quy luật');
+    // 💡 Vì sao? trong bài học: đủ mọi bước và đúng các con số đã viết
+    const { WHY } = await import('../src/games/rubik/why.js');
+    for (const L of LESSONS) L.steps.forEach((x, i) => ok(WHY[L.id]?.length === L.steps.length && (x.ask ? true : !!WHY[L.id][i]), `${L.id} bước ${i}: thiếu Vì sao`));
+    const moved = (alg) => C.PIECES.filter((p) => p.kind !== 'tam' && !C.pieceSolved(C.apply(C.SOLVED, alg), p)), at2 = (s, x, y, z) => C.pieceSolved(s, C.PIECES.find((p) => p.p.join() === [x, y, z].join()));
+    for (const [n, f] of [[1, 'R'], [3, 'U'], [5, 'F']]) ok(C.apply(C.SOLVED, Array(n).fill(C.invert(ALG.corner).join(' ')).join(' '))[C.at(1, 1, 1, f)] === 'D', `góc trắng: ô trắng ở ${f} phải cần ${n} lần`);
+    ok(moved(ALG.corner).length === 7, 'bốn bước thần kì phải động đúng 7 viên');
+    ok(moved(ALG.place).length === 3 && moved(ALG.place).every((p) => p.kind === 'goc'), 'góc đúng chỗ: chỉ ba góc đổi chỗ');
+    { const s = C.apply(C.SOLVED, `${ALG.edges} U`); ok(at2(s, 0, 1, -1) && at2(s, 1, 1, 0) && !at2(s, 0, 1, 1) && !at2(s, -1, 1, 0), 'cạnh tầng ba: sau và phải phải đứng yên'); }
+    ok(moved(ALG.edges).concat(moved(ALG.cross), moved(ALG.right).filter((p) => p.p[1] < 0)).every((p) => p.p[1] === 1), 'công thức tầng ba làm hỏng tầng dưới');
+    ok(ALG.right.split(' ').map((m) => m[0].replace('R', 'L') + (m[1] ? '' : "'")).join(' ') === ALG.left, 'sang trái không phải soi gương của sang phải');
+    ok(C.apply(C.SOLVED, Array(6).fill(ALG.twist).join(' ')) === C.SOLVED, 'lật góc ×6');
+    { const s = C.apply(C.SOLVED, `${ALG.twist} ${ALG.twist}`), q = C.colorsAt(s, C.PIECES.find((p) => p.p.join() === '1,1,1')); ok([...q].sort().join('') === 'FRU' && q.join('') !== 'URF' && !at2(s, 1, 1, 1), 'lật góc hai lần phải nghiêng tại chỗ'); }
     const top = C.PIECES.filter((p) => p.p[1] === 1), home = (s, p) => C.colorsAt(s, p).sort().join() === p.faces.map((f) => C.center(s, f)).sort().join();
     for (let i = 0; i < 300; i++) {
       let s = C.apply(C.SOLVED, C.scramble(25));

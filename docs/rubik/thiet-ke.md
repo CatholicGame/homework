@@ -28,6 +28,9 @@ Xem mẫu → làm theo mũi tên (sai thì khối tự quay lại) → tự là
 - Kéo nền để nhìn quanh, 👀 để nhìn mặt sau và đáy.
 - Sao: một lần mỗi bài, khoá `rubik<lớp>:<bài>`. Tiến độ: `rubik-v1`, đồng bộ đám mây.
 
+## Giao diện
+Theo màn tập 3D của bệnh nhân trong VTG-Admin (`src/assets/styles/sport*.scss`, `src/coach3d/ui`), bản sáng: tiêu đề và nút chữ Barlow Condensed nghiêng đậm viết hoa, lời đọc chữ Inter, điểm nhấn vàng `#FFD21F`, nút vát xéo, thẻ cắt góc, khối trên sân khấu tối. Lộ trình là 12 thẻ đều nhau (11 bài và Giải cả khối): hình khối ở `rubik/pics.js` vẽ từ trạng thái thật, chỉ sáng các ô bài đó dạy, kèm một câu ý nghĩa (`sub` trong `lessons.js`); thêm bài thì thêm hình ở `SPEC`. Màu nằm ở biến `--rb-*` đầu `src/styles/rubik.css`. Không dùng emoji: mọi biểu tượng lấy từ `rubik/icons.js` (nét 2.2, ăn theo màu chữ), khối vẽ bằng `cubePic` trong `pics.js`. Nền các màn là một màu phẳng.
+
 ## Kiểm
 - `node scripts/check-rubik.mjs [số khối]`: phép xoay, bộ giải trên khối trộn ngẫu nhiên, trạng thái và công thức trong bài.
 - `scripts/rubik-dev.html?id=corners&step=3`: mở thẳng một bước (`id=full`: giải cả khối).
@@ -47,3 +50,5 @@ Bấm Kiểm tra xong thì chọn cách giải (đổi lại bất cứ lúc nà
 - Nhận màu: sáu ô tâm làm mốc, chia đều mỗi màu 9 ô, nên không phụ thuộc màu đèn. Khối ghép ra không hợp lệ thì tự thử đổi hai ô khó phân biệt (đỏ, cam) rồi thử xoay mặt bị chụp nghiêng. Ô phải đoán lại có viền hồng.
 - Chụp sai thứ tự vẫn nhận ra nhờ màu tâm. Chụp lại một mặt: chọn mặt đó ở màn tô rồi bấm 📷 Chụp (ghép lại cả khối, mất các ô đã sửa tay).
 - Ảnh chỉ đọc màu trên máy, không lưu, không gửi đi. Camera chỉ chạy qua https hoặc localhost.
+
+💡 Vì sao? (`why.js`): mỗi bước của 11 bài có một lời giải thích lý do, bước đầu trả lời "học bài này để làm gì". Ô vàng nằm đúng chỗ bảng nút xoay nên màn không nhảy: bước chỉ xem thì hiện sẵn, bước làm theo công thức thì tự hiện khi xoay xong, bước tự làm thì bấm nút 💡 Vì sao?. Con số trong lời (7 viên, 6 lần…) được kiểm trong `check-rubik.mjs`. Thêm bước mới vào `lessons.js` thì phải thêm lời ở `why.js`.

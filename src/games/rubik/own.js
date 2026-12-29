@@ -10,6 +10,8 @@ import { mountCamera, canUseCamera, LETTER } from './camera.js';
 import { validate } from './validate.js';
 import { createCubeView } from './view3d.js';
 import { buddy, pickArt } from './art.js';
+import { cubePic } from './pics.js';
+import { ic } from './icons.js';
 import { loadCubes, putCubes, dropCubes } from './store.js';
 import { scopedKey } from '../../engine/auth.js';
 import { pullIfStale } from '../../engine/cloudSync.js';
@@ -60,20 +62,12 @@ function drop(times) {
 export function sure(b, done, ask = 'Xóa?') {
   b.onclick = () => {
     if (b.classList.contains('is-sure')) { sfx.swish(); done(); return; }
-    const label = b.textContent;
+    const label = b.innerHTML;
     sfx.tap(); b.classList.add('is-sure'); b.textContent = ask;
-    setTimeout(() => { b.classList.remove('is-sure'); b.textContent = label; }, 3000);
+    setTimeout(() => { b.classList.remove('is-sure'); b.innerHTML = label; }, 3000);
   };
 }
-const when = (t) => new Date(t).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
-/** Hình khối thu nhỏ nhìn chéo: mặt trên, trước, phải. */
-function isoCube(s) {
-  const side = { U: [50, 4, 14, 7, -14, 7], F: [8, 25, 14, 7, 0, 15], R: [50, 46, 14, -7, 0, 15] };
-  return `<svg viewBox="0 0 100 96" aria-hidden="true">${Object.entries(side).map(([f, [x, y, cx, cy, rx, ry]]) => cells[f].map((i, k) => {
-    const c = k % 3, r = Math.floor(k / 3), p = (a, b) => `${x + cx * a + rx * b} ${y + cy * a + ry * b}`;
-    return `<path d="M${p(c, r)} L${p(c + 1, r)} L${p(c + 1, r + 1)} L${p(c, r + 1)}Z" fill="${COLORS[s[i]].hex}" stroke="#1F2937" stroke-width="2.4" stroke-linejoin="round"/>`;
-  }).join('')).join('')}</svg>`;
-}
+const when = (t) => { const d = new Date(t), p = (n) => String(n).padStart(2, '0'); return `${p(d.getHours())}:${p(d.getMinutes())}, ${d.getDate()}/${d.getMonth() + 1}`; };
 const nameOf = (c) => COLORS[c].name;
 const HOLD = {
   F: () => 'Cầm khối thật: tâm vàng ở trên, tâm xanh lá trước mặt. Chọn màu rồi chạm ô để tô cho giống.',
@@ -96,13 +90,13 @@ const FLAT_KEY = 'rubik-own-flat';
 let shots = {}; // màu đã chụp, giữ tới khi bắt đầu giải để chụp lại được một mặt
 
 /** Chọn cách nhập → chụp hoặc tô → onSolve(trạng thái) khi khối hợp lệ. wire: gắn nút tiếng sau mỗi lần dựng màn. Trả về hàm dọn. */
-export function mountOwn(app, { bg, sound, wire, edit, onBack, onSolve, onResume }) {
+export function mountOwn(app, { sound, wire, edit, onBack, onSolve, onResume }) {
   let stop = null;
   const show = (mount) => { stop?.(); stop = null; stop = mount(); wire(); };
   const solveIt = (s) => { shots = {}; onSolve(s); };
-  const paintIt = (scan) => show(() => mountPaint(app, { bg, sound, onBack: () => pick(), onSolve: solveIt, onCamera: canUseCamera() ? shoot : null, scan }));
+  const paintIt = (scan) => show(() => mountPaint(app, { sound, onBack: () => pick(), onSolve: solveIt, onCamera: canUseCamera() ? shoot : null, scan }));
   const shoot = (face) => show(() => mountCamera(app, {
-    bg, sound, shots, onBack: () => pick(), onPaint: () => paintIt(), start: Object.keys(shots).length === 6 ? face : null,
+    sound, shots, onBack: () => pick(), onPaint: () => paintIt(), start: Object.keys(shots).length === 6 ? face : null,
     onDone() { const r = resolve(shots); const c = Object.fromEntries(ORDER.map((f) => [f, shots[f].map((v) => v.map(Math.round))])); saveOwn({ paint: r.state }); keep(r.state, c); paintIt(r); },
   }));
   function pick(quiet = false) {
@@ -113,7 +107,7 @@ export function mountOwn(app, { bg, sound, wire, edit, onBack, onSolve, onResume
     }
     const seen = JSON.stringify(loadCubes());
     show(() => mountPick(app, {
-      bg, sound, onBack, onResume, again: () => pick(true), quiet, onPulled() { if (JSON.stringify(loadCubes()) !== seen) pick(true); },
+      sound, onBack, onResume, again: () => pick(true), quiet, onPulled() { if (JSON.stringify(loadCubes()) !== seen) pick(true); },
       onCamera() { shots = {}; saveOwn({ id: null }); shoot(); },
       onPaint() { if (isFull(loadOwn().paint)) saveOwn({ paint: blank(), id: null }); paintIt(); }, // khối đủ màu đã nằm trong danh sách lưu
       onOpen(x) { shots = {}; saveOwn({ paint: x.s, id: x.t }); paintIt(); },
@@ -123,13 +117,13 @@ export function mountOwn(app, { bg, sound, wire, edit, onBack, onSolve, onResume
   return () => stop?.();
 }
 
-function mountPick(app, { bg, sound, quiet, onPulled, again, onResume, onBack, onCamera, onPaint, onOpen }) {
+function mountPick(app, { sound, quiet, onPulled, again, onResume, onBack, onCamera, onPaint, onOpen }) {
   const cam = canUseCamera(), { paint, list, cur, n } = loadOwn(), half = paint !== blank() && !isFull(paint);
-  app.innerHTML = `<div class="rb rb-play rb-own"><div class="rb-bg">${bg}</div>
-    <header class="rb-top"><button type="button" class="rb-round" data-act="back" aria-label="Về lộ trình">‹</button><h1>🎨 Khối của em</h1>${sound}</header>
-    <div class="rb-pick"><button type="button" data-pick="camera"${cam ? '' : ' disabled'}>${pickArt('camera')}<b>📷 Chụp 6 mặt</b><small>${cam ? 'App nhìn màu giúp em. Ảnh chỉ đọc trên máy này, không gửi đi đâu.' : 'Trình duyệt này chưa cho dùng camera.'}</small></button>
-      <button type="button" data-pick="paint">${pickArt('paint')}<b>🎨 Tô từng ô</b><small>${half ? 'Em đang tô dở, vào tô tiếp.' : 'Em nhìn khối thật rồi tô cho giống.'}</small></button></div>
-    ${list.length || cur ? `<section class="rb-saved"><header><h2>💾 Khối đã lưu</h2>${list.length ? '<button type="button" class="rb-del rb-del-all">🗑 Xóa hết</button>' : ''}</header><div>${cur ? `<span class="rb-going"><button type="button" class="rb-open">${isoCube(cur)}<small>▶ Giải tiếp, bước ${n + 1}</small></button><button type="button" class="rb-del" aria-label="Bỏ cuộc khối đang giải">✕</button></span>` : ''}${list.map((x) => `<span data-t="${x.t}"><button type="button" class="rb-open" aria-label="Mở khối lưu lúc ${when(x.t)}">${isoCube(x.s)}<small>${when(x.t)}</small></button><button type="button" class="rb-del" aria-label="Xóa khối này">✕</button></span>`).join('')}</div></section>` : ''}</div>`;
+  app.innerHTML = `<div class="rb rb-play rb-own">
+    <header class="rb-top"><button type="button" class="rb-round" data-act="back" aria-label="Về lộ trình">${ic('back', 'only')}</button><h1>${ic('cube')}Khối của em</h1>${sound}</header>
+    <div class="rb-pick"><button type="button" data-pick="camera"${cam ? '' : ' disabled'}><span class="rb-shot">${pickArt('camera')}</span><span class="rb-lt"><em>${cam ? 'Khuyên dùng' : 'Chưa dùng được'}</em><b>Chụp 6 mặt</b><small>${cam ? 'App tự đọc màu. Ảnh chỉ nằm trên máy này, không gửi đi.' : 'Trình duyệt này chưa cho dùng camera.'}</small></span>${ic('next', 'only')}</button>
+      <button type="button" data-pick="paint"><span class="rb-shot">${pickArt('paint')}</span><span class="rb-lt"><em>${half ? 'Đang tô dở' : 'Không cần camera'}</em><b>Tô từng ô</b><small>${half ? 'Các ô đã tô vẫn còn, em vào tô tiếp.' : 'Em nhìn khối thật rồi chọn màu cho từng ô.'}</small></span>${ic('next', 'only')}</button></div>
+    ${list.length || cur ? `<section class="rb-saved"><header><h2>Khối đã lưu</h2>${list.length ? `<button type="button" class="rb-del-all">${ic('trash')}Xóa hết</button>` : ''}</header><div>${cur ? `<span class="rb-going"><button type="button" class="rb-open">${cubePic(cur)}<span><b>Giải tiếp</b><small>Đang ở bước ${n + 1}</small></span></button><button type="button" class="rb-del" aria-label="Bỏ cuộc khối đang giải">${ic('close', 'only')}</button></span>` : ''}${list.map((x) => `<span data-t="${x.t}"><button type="button" class="rb-open" aria-label="Mở khối lưu lúc ${when(x.t)}">${cubePic(x.s)}<span><b>Mở khối</b><small>${when(x.t)}</small></span></button><button type="button" class="rb-del" aria-label="Xóa khối này">${ic('close', 'only')}</button></span>`).join('')}</div></section>` : ''}</div>`;
   const on = (q, fn) => { app.querySelector(q).onclick = fn; };
   on('[data-act="back"]', onBack);
   on('[data-pick="camera"]', () => { sfx.tap(); onCamera(); });
@@ -152,27 +146,27 @@ function mountPick(app, { bg, sound, quiet, onPulled, again, onResume, onBack, o
 }
 
 /** scan: kết quả ghép từ ảnh chụp (scan.js resolve), để bé so lại với khối thật. */
-function mountPaint(app, { bg, sound, onBack, onSolve, onCamera, scan }) {
+function mountPaint(app, { sound, onBack, onSolve, onCamera, scan }) {
   let paint = [...loadOwn().paint], face = ORDER.find((f) => cells[f].some((i) => paint[i] === '.')) || 'F', color = 'U', bad = new Set();
   let fixed = null, stuck = null, was = null, busy = false; // fixed: việc bé cần chỉnh trên khối thật; stuck: kết quả kiểm chưa rõ sai ở đâu; was: khối trước khi chỉnh, đang chờ bé so lại; busy: hình đang làm mẫu
   const same = () => (stuck.why === 'khac' ? 'Chỉ chỗ lệch' : 'Giống hết rồi');
   const more = () => !validate(paint.join('')).ok;
-  app.innerHTML = `<div class="rb rb-play rb-own"><div class="rb-bg">${bg}</div>
-    <header class="rb-top"><button type="button" class="rb-round" data-act="back" aria-label="Quay lại">‹</button><h1>🎨 Khối của em</h1><button type="button" class="rb-swap" data-act="flat"></button>${sound}</header>
+  app.innerHTML = `<div class="rb rb-play rb-own">
+    <header class="rb-top"><button type="button" class="rb-round" data-act="back" aria-label="Quay lại">${ic('back', 'only')}</button><h1>${ic('cube')}Khối của em</h1><button type="button" class="rb-swap" data-act="flat"></button>${sound}</header>
     <div class="rb-main"><section class="rb-stage"><div class="rb-cube"></div><div class="rb-face"></div>
-        <button type="button" class="rb-peek rb-json" data-act="json">📤 JSON</button>
-        <div class="rb-result rb-send" hidden><h2>📤 Gửi khối này</h2><p>Chỉ có màu các ô, không có ảnh.</p><div><button type="button" data-send="file">💾 Tải tệp</button><button type="button" data-send="copy">📋 Chép</button>${navigator.share ? '<button type="button" data-send="share">📤 Gửi</button>' : ''}</div><button type="button" class="rb-shut" data-send="shut" aria-label="Đóng">✕</button></div></section>
+        <button type="button" class="rb-peek rb-json" data-act="json">${ic('send')}Gửi khối</button>
+        <div class="rb-result rb-send" hidden><h2>Gửi khối này</h2><p>Chỉ có màu các ô, không có ảnh.</p><div><button type="button" data-send="file">${ic('save')}Tải tệp</button><button type="button" data-send="copy">${ic('copy')}Chép</button>${navigator.share ? `<button type="button" data-send="share">${ic('send')}Gửi</button>` : ''}</div><button type="button" class="rb-shut" data-send="shut" aria-label="Đóng">${ic('close', 'only')}</button></div></section>
       <section class="rb-side"><div class="rb-say">${buddy()}<p></p></div>
         <div class="rb-colors">${FACES.map((c) => `<button type="button" data-c="${c}" aria-label="Màu ${nameOf(c)}" style="--c:${COLORS[c].hex}"><i></i><b></b></button>`).join('')}</div>
         <div class="rb-tabs">${ORDER.map((f) => `<button type="button" data-f="${f}"><span class="rb-mini">${cells[f].map((i) => `<i data-i="${i}"></i>`).join('')}</span><b></b></button>`).join('')}</div>
-        <div class="rb-acts"><button type="button" data-act="prev">‹ Trước</button>${onCamera ? '<button type="button" data-act="camera">📷 Chụp</button>' : ''}<button type="button" data-act="wipe">🧹 Xóa mặt</button><button type="button" data-act="next"></button></div>
+        <div class="rb-acts"><button type="button" data-act="prev">${ic('back')}Trước</button>${onCamera ? `<button type="button" data-act="camera">${ic('camera')}Chụp</button>` : ''}<button type="button" data-act="wipe">${ic('eraser')}Xóa mặt</button><button type="button" data-act="next"></button></div>
       </section></div></div>`;
   const $ = (q) => app.querySelector(q), A = (k) => $(`[data-act="${k}"]`);
   const tell = (t) => { $('.rb-say p').textContent = t; say(t); };
   const view = createCubeView($('.rb-cube'), { state: paint.join(''), paint: true, onTap: (pc, i) => tap(i), onFace: turnTo });
   let flat = false;
   try { flat = localStorage.getItem(FLAT_KEY) === '1'; } catch { /* storage unavailable */ }
-  const showMode = () => { $('.rb-cube').style.visibility = flat ? 'hidden' : 'visible'; $('.rb-face').style.visibility = flat ? 'visible' : 'hidden'; A('flat').textContent = flat ? '🧊 Khối 3D' : '▦ Từng mặt'; if (flat) $('.rb-send').hidden = true; A('json').style.visibility = !flat && !was && ORDER.every(full) ? 'visible' : 'hidden'; };
+  const showMode = () => { $('.rb-cube').style.visibility = flat ? 'hidden' : 'visible'; $('.rb-face').style.visibility = flat ? 'visible' : 'hidden'; A('flat').innerHTML = flat ? `${ic('cube')}Khối 3D` : `${ic('grid')}Từng mặt`; if (flat) $('.rb-send').hidden = true; A('json').style.visibility = !flat && !was && ORDER.every(full) ? 'visible' : 'hidden'; };
   const hex = (c) => (c === '.' ? '' : COLORS[c].hex);
   const mid = (f) => paint[CENTER[f]];
   const full = (f) => cells[f].every((i) => paint[i] !== '.');
@@ -192,7 +186,7 @@ function mountPaint(app, { bg, sound, onBack, onSolve, onCamera, scan }) {
       b.style.background = hex(c);
       b.classList.toggle('is-empty', c === '.');
       b.classList.toggle('is-bad', bad.has(i));
-      if (grid) b.textContent = bad.has(i) ? '?' : isCenter.has(i) ? (face === 'R' || face === 'L' ? '⇄' : '•') : '';
+      if (grid) b.innerHTML = bad.has(i) ? '?' : isCenter.has(i) ? (face === 'R' || face === 'L' ? ic('flip', 'only') : '•') : '';
     });
     app.querySelectorAll('[data-c]').forEach((b) => {
       const left = 9 - paint.filter((x) => x === b.dataset.c).length;
@@ -203,7 +197,7 @@ function mountPaint(app, { bg, sound, onBack, onSolve, onCamera, scan }) {
     app.querySelectorAll('[data-f]').forEach((b) => {
       const f = b.dataset.f, wrong = cells[f].some((i) => bad.has(i));
       b.setAttribute('aria-pressed', String(f === face));
-      b.querySelector('b').textContent = wrong ? '?' : full(f) ? '✓' : '';
+      b.querySelector('b').innerHTML = wrong ? '?' : full(f) ? ic('check', 'only') : '';
       b.classList.toggle('is-bad', wrong);
     });
     const all = ORDER.every(full);
@@ -212,11 +206,12 @@ function mountPaint(app, { bg, sound, onBack, onSolve, onCamera, scan }) {
     const wide = !!(fixed || stuck); // nút xanh ghi dài: bớt nút phụ cho đủ chỗ
     A('prev').hidden = wide;
     A('prev').style.visibility = !was && face === ORDER[0] ? 'hidden' : 'visible';
-    A('prev').textContent = was ? '↩ Chưa giống' : '‹ Trước';
+    A('prev').innerHTML = was ? `${ic('undo')}Chưa giống` : `${ic('back')}Trước`;
     A('wipe').hidden = !!was || wide; // bước so lại chỉ còn hai nút lớn
     A('next').classList.toggle('is-wide', wide);
     if (onCamera) A('camera').hidden = !!was;
-    A('next').textContent = was ? (!busy && more() ? 'Tiếp ›' : 'Bắt đầu giải') : fixed ? (fixed.kind === 'goc' ? 'Đã vặn góc, tiếp ›' : 'Đã lắp lại, tiếp ›') : stuck ? `${same()} ›` : all ? 'Kiểm tra ✓' : 'Mặt tiếp ›';
+    const go1 = was ? (!busy && more() ? 'Tiếp' : 'Bắt đầu giải') : fixed ? (fixed.kind === 'goc' ? 'Đã vặn góc, tiếp' : 'Đã lắp lại, tiếp') : stuck ? same() : all ? 'Kiểm tra' : 'Mặt tiếp';
+    A('next').innerHTML = `${go1}${ic(go1 === 'Kiểm tra' ? 'check' : 'next', 'end')}`;
     A('next').disabled = busy || (!all && !full(face));
     A('prev').disabled = busy;
     A('next').classList.toggle('is-hot', !A('next').disabled);

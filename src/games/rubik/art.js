@@ -1,25 +1,18 @@
-/** Hình vẽ của 🧊 Tập xoay Rubik: phòng học (nền), bạn Khối Vuông, biểu tượng các phép xoay. */
+/** Hình vẽ của 🧊 Tập xoay Rubik: bạn Khối Vuông, biểu tượng các phép xoay, hình hai cách nhập khối. */
+import { SOLVED, COLORS, apply } from './cube.js';
+import { CELLS } from './scan.js';
+import { cubePic } from './pics.js';
+
 const LINE = '#64748B';
 
-export const roomBackdrop = () => `<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-  <rect width="1600" height="900" fill="#DBEAFE"/>
-  ${Array.from({ length: 11 }, (_, i) => `<rect x="${i * 160}" width="80" height="700" fill="#E3EFFE"/>`).join('')}
-  <g transform="translate(130 90)"><rect width="300" height="260" rx="14" fill="#fff" stroke="${LINE}" stroke-width="2"/><rect x="16" y="16" width="268" height="228" rx="8" fill="#BAE6FD"/>
-    <circle cx="225" cy="70" r="30" fill="#FDE047"/><path d="M16 200 Q90 130 160 190 T284 180 V236 Q284 244 276 244 H24 Q16 244 16 236Z" fill="#86EFAC"/><path d="M60 90 q10-26 36-16 q14-22 38-4 q28-2 24 22 H58 Q46 100 60 90Z" fill="#fff"/>
-    <path d="M150 16 V244 M16 130 H284" stroke="#fff" stroke-width="10"/></g>
-  <g transform="translate(1130 150)"><rect y="150" width="350" height="16" rx="5" fill="#D6A56B" stroke="${LINE}" stroke-width="2"/>
-    ${[['#F87171', 96], ['#60A5FA', 116], ['#34D399', 86], ['#FBBF24', 108], ['#A78BFA', 98]].map(([c, h], i) => `<rect x="${18 + i * 32}" y="${150 - h}" width="28" height="${h}" rx="4" fill="${c}" stroke="${LINE}" stroke-width="2"/>`).join('')}
-    <g transform="translate(230 88)"><path d="M0 62 L8 20 H62 L70 62Z" fill="#FB923C" stroke="${LINE}" stroke-width="2"/><path d="M35 20 Q30 -30 2 -34 Q4 4 35 20 Q34 -44 62 -50 Q74 -6 35 20" fill="#4ADE80" stroke="${LINE}" stroke-width="2"/></g></g>
-  <rect y="690" width="1600" height="210" fill="#EBC08F"/><rect y="690" width="1600" height="14" fill="#D6A56B"/>
-  <path d="M0 760 H520 M700 790 H1600 M200 850 H1100" stroke="#DDAE79" stroke-width="4"/>
-</svg>`;
-
-/** Bạn Khối Vuông: khối lập phương nhỏ có mặt cười. */
-export const buddy = () => `<svg viewBox="0 0 100 100" aria-hidden="true"><g stroke="${LINE}" stroke-width="1.6" stroke-linejoin="round">
-  <path d="M14 34 L50 18 L86 34 L50 50Z" fill="#FACC15"/><path d="M14 34 L50 50 V92 L14 74Z" fill="#22A447"/><path d="M86 34 L50 50 V92 L86 74Z" fill="#F97316"/>
-  <path d="M26 28.7 L62 44.7 M38 23.3 L74 39.3 M26 39.3 L62 23.3 M38 44.7 L74 28.7" stroke-width="1" fill="none"/></g>
-  <circle cx="26" cy="56" r="5" fill="#fff"/><circle cx="40" cy="62" r="5" fill="#fff"/><circle cx="27" cy="57" r="2.6" fill="#1E293B"/><circle cx="41" cy="63" r="2.6" fill="#1E293B"/>
-  <path d="M26 68 Q33 79 42 75" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round"/></svg>`;
+/** Bạn Khối Vuông: khối lập phương nhỏ có mặt cười, cùng kiểu ô bo góc với khối trong bài. */
+export const buddy = () => {
+  // Mỗi mặt là hình vuông 3 × 3 vẽ phẳng rồi nghiêng bằng ma trận.
+  const side = (m, c, shade) => `<g transform="matrix(${m})"><rect x="-.05" y="-.05" width="3.1" height="3.1" rx=".3" fill="#0B0F1A"/>${shade ? `<rect x=".1" y=".1" width="2.8" height="2.8" rx=".3" fill="${c}"/>` : [0, 1, 2].flatMap((v) => [0, 1, 2].map((u) => `<rect x="${u + 0.08}" y="${v + 0.08}" width=".84" height=".84" rx=".18" fill="${c}"/>`)).join('')}</g>`;
+  const eye = (x) => `<ellipse cx="${x}" cy="1.2" rx=".27" ry=".36" fill="#fff"/><circle cx="${x + 0.05}" cy="1.24" r=".17" fill="#0B0F1A"/><circle cx="${x + 0.11}" cy="1.15" r=".06" fill="#fff"/>`;
+  return `<svg viewBox="4 4 92 94" aria-hidden="true">${side('14 7 -14 7 50 7', COLORS.U.hex)}${side('14 -7 0 14.7 50 49', COLORS.R.hex)}
+    ${side('14 7 0 14.7 8 28', COLORS.F.hex, true)}<g transform="matrix(14 7 0 14.7 8 28)">${eye(0.95)}${eye(2.05)}<path d="M.95 1.98 Q1.5 2.55 2.05 1.98" fill="none" stroke="#fff" stroke-width=".2" stroke-linecap="round"/></g></svg>`;
+};
 
 /** Biểu tượng phép xoay: mặt trước 3×3, hàng/cột xoay được tô và có mũi tên. */
 export function moveIcon(m) {
@@ -42,13 +35,21 @@ export function moveIcon(m) {
   return `<svg viewBox="0 0 64 64" aria-hidden="true">${b === 'B' ? '<rect x="3" y="3" width="58" height="58" rx="8" fill="#CBD5E1"/>' : ''}${cells}${a}</svg>`;
 }
 
-/** Hình hai cách nhập khối thật: điện thoại đang ngắm mặt khối, hoặc cọ đang tô mặt khối. */
+/** Hình hai cách nhập khối thật: màn camera đang ngắm một mặt, hoặc khối đang tô dở cạnh bảng màu. Vẽ trên nền sân khấu tối. */
+const mixed = apply(SOLVED, "R U F' L D R' U B");
 export function pickArt(kind) {
-  const C = ['#FACC15', '#22A447', '#DC2626', '#2563EB', '#22A447', '#F97316', '#FFFFFF', '#FACC15', '#2563EB'];
-  const face = (x, y, s, n) => `<rect x="${x}" y="${y}" width="${s * 3 + 8}" height="${s * 3 + 8}" rx="${s * 0.22}" fill="#1F2937"/>${C.map((c, i) => `<rect x="${x + 6 + (i % 3) * s}" y="${y + 6 + Math.floor(i / 3) * s}" width="${s - 4}" height="${s - 4}" rx="${s * 0.16}" fill="${i < n ? c : '#CBD5E1'}"/>`).join('')}`;
-  return kind === 'camera'
-    ? `<svg viewBox="0 0 240 200" aria-hidden="true"><rect x="48" y="4" width="144" height="192" rx="18" fill="#334155"/><rect x="56" y="18" width="128" height="164" rx="8" fill="#BAE6FD"/><path d="M56 150 H184 V174 Q184 182 176 182 H64 Q56 182 56 174Z" fill="#EBC08F"/>${face(76, 48, 27, 9)}
-        <path d="M66 58 V38 H86 M154 38 H174 V58 M174 126 V146 H154 M86 146 H66 V126" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="120" cy="166" r="10" fill="#fff" stroke="${LINE}" stroke-width="2"/></svg>`
-    : `<svg viewBox="0 0 240 200" aria-hidden="true">${face(34, 20, 51, 5)}
-        <g transform="translate(150 118) rotate(38)"><rect x="-8" y="-104" width="16" height="74" rx="8" fill="#D6A56B" stroke="${LINE}" stroke-width="2"/><rect x="-11" y="-36" width="22" height="16" rx="3" fill="#CBD5E1" stroke="${LINE}" stroke-width="2"/><path d="M-11 -20 H11 Q14 -2 0 12 Q-14 -2 -11 -20Z" fill="#F97316" stroke="${LINE}" stroke-width="2"/></g></svg>`;
+  const hex = (c) => COLORS[c].hex;
+  const face = (f, x, y, s, on = true) => `<rect x="${x}" y="${y}" width="${s}" height="${s}" rx="${s * 0.07}" fill="${on ? '#0B0F1A' : '#A9B6C2'}"/>${CELLS[f].map((i, k) => `<rect x="${x + s * (0.045 + (k % 3) * 0.31)}" y="${y + s * (0.045 + Math.floor(k / 3) * 0.31)}" width="${s * 0.29}" height="${s * 0.29}" rx="${s * 0.05}" fill="${on ? hex(mixed[i]) : '#D3DBE3'}"/>`).join('')}`;
+  if (kind === 'camera') {
+    // Khung máy cầm ngang: khung ngắm bên trái, sáu mặt đã chụp và chưa chụp bên phải.
+    return `<svg viewBox="0 0 320 200" aria-hidden="true"><rect x="18" y="14" width="284" height="172" rx="20" fill="#0B0F1A" stroke="#5B6B78" stroke-width="2"/><rect x="28" y="24" width="264" height="152" rx="11" fill="#E9EEF4"/>
+      <path d="M39 24 H196 V176 H39 A11 11 0 0 1 28 165 V35 A11 11 0 0 1 39 24Z" fill="#B9C6D2"/>${face('F', 65, 53, 94)}
+      <path d="M48 62 V44 A8 8 0 0 1 56 36 H74 M150 36 H168 A8 8 0 0 1 176 44 V62 M176 138 V156 A8 8 0 0 1 168 164 H150 M74 164 H56 A8 8 0 0 1 48 156 V138" fill="none" stroke="#FFD21F" stroke-width="6" stroke-linecap="round"/>
+      ${['F', 'R', 'B', 'L', 'U', 'D'].map((f, k) => face(f, 211 + (k % 2) * 36, 37 + Math.floor(k / 2) * 34, 29, k < 3)).join('')}
+      <circle cx="243.5" cy="156" r="12" fill="#FFD21F"/><circle cx="243.5" cy="156" r="16" fill="none" stroke="#FFD21F" stroke-width="2.5"/></svg>`;
+  }
+  const todo = [...mixed].map((c, i) => (CELLS.F.indexOf(i) > 4 || CELLS.R.includes(i) && i !== CELLS.R[4] ? '.' : c)).join('');
+  return `<svg viewBox="0 0 320 200" aria-hidden="true"><svg x="34" y="6" width="176" height="188" viewBox="12 9 96 102">${cubePic(todo).replace(/<svg[^>]*>|<\/svg>/g, '')}</svg>
+    <rect x="232" y="17" width="54" height="166" rx="13" fill="#0B0F1A" stroke="#5B6B78" stroke-width="2"/>${['U', 'R', 'F', 'D', 'L', 'B'].map((c, k) => `<rect x="248" y="${26.5 + k * 26}" width="22" height="17" rx="5" fill="${hex(c)}"/>`).join('')}
+    <rect x="243.5" y="126" width="31" height="26" rx="8" fill="none" stroke="#FFD21F" stroke-width="3"/></svg>`;
 }
